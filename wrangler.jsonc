@@ -1,0 +1,32 @@
+{
+  "name": "enaga",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-01-01",
+  // Optional: uncomment and replace with your own custom domain
+  // "routes": [
+  //   {
+  //     "pattern": "enaga.example.com",
+  //     "custom_domain": true,
+  //   },
+  // ],
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"],
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "PUSH_SCHEDULER",
+        "class_name": "UserPushScheduler",
+      },
+    ],
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["UserPushScheduler"],
+    },
+  ],
+}

@@ -1,0 +1,328 @@
+@keyframes enaga-overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes enaga-overlay-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes enaga-popover-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes enaga-popover-in-top {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes enaga-popover-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(4px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes enaga-popover-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(-4px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes enaga-popover-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-3px) scale(0.96);
+  }
+}
+
+@keyframes enaga-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes enaga-dialog-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(4px) scale(0.97);
+  }
+}
+
+@keyframes enaga-task-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes enaga-task-landing-pulse {
+  from {
+    background-color: var(--accent-subtle);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+
+@keyframes enaga-sync-check-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes enaga-burst-ring {
+  0% {
+    opacity: 0.85;
+    transform: scale(0.5);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.55);
+  }
+}
+
+@keyframes enaga-burst-tick {
+  0% {
+    opacity: 0.9;
+    transform: translateY(2px) scaleY(0.5);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-3px) scaleY(1);
+  }
+}
+
+@keyframes enaga-toast-progress {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes enaga-pulse-dot {
+  0%,
+  100% {
+    opacity: 0.65;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.28);
+  }
+}
+
+@keyframes enaga-tab-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes enaga-eq-bar {
+  0%,
+  100% {
+    transform: scaleY(0.28);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes enaga-keycap-pop {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.enaga-strike-bar {
+  position: absolute;
+  top: 52%;
+  right: 0;
+  left: 0;
+  height: 1.25px;
+  pointer-events: none;
+  background-color: currentColor;
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+
+.enaga-strike-bar-active {
+  transform: scaleX(1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .enaga-radix-overlay[data-state='open'] {
+    animation: enaga-overlay-in 160ms var(--ease-enter) both;
+  }
+
+  .enaga-radix-overlay[data-state='closed'] {
+    animation: enaga-overlay-out 120ms var(--ease-exit) both;
+  }
+
+  .enaga-radix-dialog[data-state='open'] {
+    animation: enaga-dialog-in 180ms var(--ease-enter) both;
+  }
+
+  .enaga-radix-dialog[data-state='closed'] {
+    animation: enaga-dialog-out 120ms var(--ease-exit) both;
+  }
+
+  .enaga-radix-popover[data-state='open'] {
+    animation: enaga-popover-in var(--dur-fast) var(--ease-spring) both;
+  }
+
+  .enaga-radix-popover[data-state='open'][data-side='top'] {
+    animation-name: enaga-popover-in-top;
+  }
+
+  .enaga-radix-popover[data-state='open'][data-side='left'] {
+    animation-name: enaga-popover-in-left;
+  }
+
+  .enaga-radix-popover[data-state='open'][data-side='right'] {
+    animation-name: enaga-popover-in-right;
+  }
+
+  .enaga-radix-popover[data-state='closed'] {
+    animation: enaga-popover-out var(--dur-fast) var(--ease-exit) both;
+  }
+
+  .enaga-task-enter {
+    animation: enaga-task-enter 200ms var(--ease-enter) both;
+  }
+
+  .enaga-task-landing-pulse {
+    animation: enaga-task-landing-pulse 420ms var(--ease-standard) forwards;
+  }
+
+  .enaga-sync-check-pop {
+    animation: enaga-sync-check-pop 160ms var(--ease-spring) both;
+  }
+
+  .enaga-burst-ring {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: enaga-burst-ring 380ms var(--ease-enter) forwards;
+  }
+
+  .enaga-burst-tick {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: enaga-burst-tick 360ms var(--ease-enter) forwards;
+  }
+
+  .enaga-strike-bar {
+    transition: transform 180ms var(--ease-enter);
+  }
+
+  .enaga-toast-progress {
+    animation: enaga-toast-progress 4000ms cubic-bezier(0.15, 0, 0.85, 1) forwards;
+  }
+
+  .enaga-pulse-dot {
+    animation: enaga-pulse-dot 2400ms ease-in-out infinite;
+  }
+
+  .enaga-tab-panel[data-state='active'] {
+    animation: enaga-tab-panel-in 180ms var(--ease-enter) both;
+  }
+
+  .enaga-eq-bar {
+    transform-origin: bottom center;
+    animation: enaga-eq-bar 900ms ease-in-out infinite;
+  }
+
+  .enaga-row-indicator {
+    transform-origin: center;
+    transition:
+      transform var(--dur-fast) var(--ease-spring),
+      opacity var(--dur-fast) var(--ease-standard);
+  }
+
+  .enaga-keycap-pop {
+    animation: enaga-keycap-pop 220ms var(--ease-enter) both;
+  }
+
+  .enaga-theme-transitioning::view-transition-old(root),
+  .enaga-theme-transitioning::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+
+  .enaga-theme-transitioning::view-transition-old(root) {
+    z-index: 1;
+  }
+
+  .enaga-theme-transitioning::view-transition-new(root) {
+    z-index: 9999;
+  }
+}

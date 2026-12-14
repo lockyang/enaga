@@ -1,0 +1,25 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "semi": true,
+  "singleQuote": true,
+  "tabWidth": 2,
+  "printWidth": 100,
+  "trailingComma": "all",
+  "ignorePatterns": [
+    "dist",
+    "dev-dist",
+    ".wrangler",
+    "coverage",
+    "playwright-report",
+    "test-results",
+    "pnpm-lock.yaml",
+    ".beads",
+    ".agents",
+    ".claude",
+    ".codex",
+    ".cursor",
+    "docs",
+    "AGENTS.md",
+    "CLAUDE.md"
+  ]
+}

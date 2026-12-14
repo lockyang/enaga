@@ -1,0 +1,13 @@
+# Dependencies & build artifacts
+node_modules/
+dist/
+dev-dist/
+.wrangler/
+playwright-report/
+test-results/
+coverage/
+
+# Environment & OS files
+.env
+.env.local
+.DS_Store
