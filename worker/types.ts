@@ -8,6 +8,7 @@ export interface Env {
   COOKIE_ENCRYPTION_KEY?: string;
   GOOGLE_OAUTH_REDIRECT_URI?: string;
   PUSH_SCHEDULER?: DurableObjectNamespace;
+  MCP_OAUTH_STORE?: DurableObjectNamespace;
   VAPID_PUBLIC_KEY?: string;
   VAPID_PRIVATE_KEY?: string;
   VAPID_SUBJECT?: string;
@@ -23,6 +24,7 @@ export interface OAuthStatePayload {
   state: string;
   codeVerifier: string;
   redirectUri: string;
+  mcpFlowId?: string | undefined;
 }
 
 export interface AuthSessionPayload {

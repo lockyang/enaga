@@ -1,7 +1,10 @@
 import { handleAuthRequest } from './auth';
+import { handleMcpRequest } from './mcp/handler';
+import { handleMcpOAuthRequest } from './mcp/oauthRouter';
 import { handlePushRequest } from './pushRoutes';
 import type { Env } from './types';
 
+export { McpOAuthStore } from './mcp/oauthStore';
 export { UserPushScheduler } from './pushScheduler';
 
 type WorkerFetch = NonNullable<ExportedHandler<Env>['fetch']>;
@@ -97,6 +100,23 @@ const worker = {
 
     if (pathname === '/api' || pathname.startsWith('/api/')) {
       return withSecurityHeaders(await handleApiRequest(request, env), true);
+    }
+
+    if (pathname === '/mcp') {
+      return withSecurityHeaders(
+        (await handleMcpRequest(request as unknown as Request, env)) as unknown as WorkerResponse,
+        true,
+      );
+    }
+
+    if (pathname.startsWith('/.well-known/') || pathname.startsWith('/oauth/')) {
+      return withSecurityHeaders(
+        (await handleMcpOAuthRequest(
+          request as unknown as Request,
+          env,
+        )) as unknown as WorkerResponse,
+        true,
+      );
     }
 
     const assets = (env as { ASSETS?: Fetcher }).ASSETS;

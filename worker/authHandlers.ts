@@ -7,6 +7,7 @@ import {
   parseCookies,
   serializeCookie,
 } from './crypto';
+import { completeMcpGoogleCallback, failMcpGoogleCallback } from './mcp/oauthCallback';
 import type { AuthSessionPayload, AuthUser, Env, OAuthStatePayload } from './types';
 
 export const LEGACY_OAUTH_STATE_COOKIE = 'enaga_oauth_state';
@@ -35,7 +36,7 @@ interface GoogleOAuthErrorDetails {
   googleErrorDescription?: string;
 }
 
-function readTrimmed(value: string | undefined): string {
+export function readTrimmed(value: string | undefined): string {
   return value?.trim() ?? '';
 }
 
@@ -85,7 +86,7 @@ function clearStateCookies(): string[] {
   return [clearAuthCookie(OAUTH_STATE_COOKIE), clearAuthCookie(LEGACY_OAUTH_STATE_COOKIE)];
 }
 
-function resolveRedirectUri(request: Request, env: Env): string {
+export function resolveRedirectUri(request: Request, env: Env): string {
   const configured = env.GOOGLE_OAUTH_REDIRECT_URI?.trim();
   if (configured) {
     return configured;
@@ -289,8 +290,20 @@ export async function handleCallback(
 
   const clearStates = clearStateCookies();
   const url = new URL(request.url);
+  const cookies = parseCookies(request.headers.get('cookie'));
+  const rawStateCookie = cookies[OAUTH_STATE_COOKIE];
+  const savedState = rawStateCookie
+    ? await decryptJson<OAuthStatePayload>(rawStateCookie, cookieKey)
+    : null;
+
   const oauthError = url.searchParams.get('error');
   if (oauthError) {
+    if (savedState?.mcpFlowId) {
+      const mcpRes = await failMcpGoogleCallback(savedState.mcpFlowId, 'access_denied', env);
+      if (mcpRes) {
+        return mcpRes;
+      }
+    }
     return authJson({ error: 'oauth_error', message: oauthError }, 400, clearStates);
   }
 
@@ -304,11 +317,6 @@ export async function handleCallback(
     );
   }
 
-  const cookies = parseCookies(request.headers.get('cookie'));
-  const rawStateCookie = cookies[OAUTH_STATE_COOKIE];
-  const savedState = rawStateCookie
-    ? await decryptJson<OAuthStatePayload>(rawStateCookie, cookieKey)
-    : null;
   if (!savedState || !constantTimeEqual(savedState.state, state)) {
     return authJson(
       { error: 'invalid_state', message: 'OAuth state validation failed' },
@@ -331,6 +339,15 @@ export async function handleCallback(
   const user = await fetchGoogleUser(tokenData.access_token, tokenData.id_token, fetchImpl);
   if (!user) {
     return authJson({ error: 'user_profile_unavailable' }, 502, clearStates);
+  }
+
+  if (savedState.mcpFlowId) {
+    return completeMcpGoogleCallback({
+      mcpFlowId: savedState.mcpFlowId,
+      refreshToken: tokenData.refresh_token,
+      user,
+      env,
+    });
   }
 
   const session: AuthSessionPayload = { refreshToken: tokenData.refresh_token, user };
