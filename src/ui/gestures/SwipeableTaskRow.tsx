@@ -178,6 +178,9 @@ function useSwipeHandlers(
 ) {
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (!enabled) return;
+    if (event.target instanceof Element && event.target.closest('[data-drag-handle="true"]')) {
+      return;
+    }
     if (event.button !== 0 && event.pointerType === 'mouse') return;
     if (!isWithinSafeHorizontalBounds(event.clientX)) return;
 

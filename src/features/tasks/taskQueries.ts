@@ -9,6 +9,7 @@ export interface TaskGroup {
   title: string;
   tasks: TaskEntity[];
   isOverdue?: boolean;
+  dropPatch?: Partial<Pick<TaskEntity, 'dueDate' | 'listId'>>;
 }
 
 export interface TaskViewQuery {
@@ -143,7 +144,12 @@ export function buildTaskGroups(
     if (overdue.length > 0) {
       groups.push({ id: 'overdue', title: '已过期', tasks: overdue, isOverdue: true });
     }
-    groups.push({ id: 'today', title: '今天', tasks: today });
+    groups.push({
+      id: 'today',
+      title: '今天',
+      tasks: today,
+      dropPatch: { dueDate: query.todayIso },
+    });
     return { groups, flatTasks: [...overdue, ...today] };
   }
 
@@ -165,10 +171,11 @@ export function buildTaskGroups(
           id: `day-${dateStr}`,
           title: getNext7DaysGroupLabel(dateStr, query.todayIso),
           tasks,
+          dropPatch: { dueDate: dateStr },
         });
       }
     }
-    return { groups, flatTasks: sorted };
+    return { groups, flatTasks: groups.flatMap((g) => g.tasks) };
   }
 
   if (!query.activeListId && !query.activeTagId && query.activeView === 'all') {
@@ -182,9 +189,9 @@ export function buildTaskGroups(
     const groups: TaskGroup[] = [];
     for (const [listId, tasks] of byList.entries()) {
       const title = listId === INBOX_LIST_ID ? '收集箱' : (listMap.get(listId) ?? '其他清单');
-      groups.push({ id: `list-${listId}`, title, tasks });
+      groups.push({ id: `list-${listId}`, title, tasks, dropPatch: { listId } });
     }
-    return { groups, flatTasks: sorted };
+    return { groups, flatTasks: groups.flatMap((g) => g.tasks) };
   }
 
   return {

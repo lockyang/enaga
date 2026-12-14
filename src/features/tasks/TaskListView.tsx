@@ -1,15 +1,13 @@
 import {
   DndContext,
+  DragOverlay,
   PointerSensor,
   TouchSensor,
-  closestCenter,
   useSensor,
   useSensors,
-  type DragEndEvent,
 } from '@dnd-kit/core';
-import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Archive, ChevronRight } from 'lucide-react';
+import { Archive } from 'lucide-react';
 import { AnimatePresence, m } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../../components/ui/button';
@@ -20,7 +18,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../../components/ui/select';
-import { generateKeyBetween } from '../../core/fractionalIndex';
 import {
   DEFAULT_PM_THRESHOLD_HOUR,
   DEFAULT_SETTINGS_ID,
@@ -35,16 +32,17 @@ import { PullToSyncIndicator } from '../../ui/gestures/PullToSyncIndicator';
 import { triggerPullToSync } from '../../ui/gestures/pullToSyncLogic';
 import { usePullToSync } from '../../ui/gestures/usePullToSync';
 import { EASE_ENTER } from '../../ui/motion/presets';
-import { RollingNumber } from '../../ui/motion/RollingNumber';
 import { toggleAndPersistTheme } from '../../ui/motion/themeTransition';
 import { ScrollShadowContainer } from '../../ui/primitives/ScrollShadowContainer';
 import { TaskEmptyOnboarding } from '../onboarding/TaskEmptyOnboarding';
 import { QuickAddBar } from './QuickAddBar';
+import { TaskGroupSection } from './TaskGroupSection';
 import { TaskListHeader } from './TaskListHeader';
-import { TaskRow } from './TaskRow';
-import { postponeOverdueToToday } from './taskActions';
+import { TaskRow, TaskRowDragOverlay } from './TaskRow';
+import { TASK_DROP_ANIMATION, detectTaskListCollision, restrictToVerticalAxis } from './taskDnd';
+import { buildTaskGroups, getViewTitle, type TaskSortBy } from './taskQueries';
+import { useTaskListDnd } from './useTaskListDnd';
 import { useTodayIso } from './useTodayIso';
-import { buildTaskGroups, getViewTitle, type TaskGroup, type TaskSortBy } from './taskQueries';
 
 interface TaskListViewProps {
   isMobile?: boolean | undefined;
@@ -52,93 +50,6 @@ interface TaskListViewProps {
   showSidebarToggle?: boolean | undefined;
   quickAddInputRef?: React.RefObject<HTMLInputElement | null> | undefined;
   onVisibleTasksChange?: ((tasks: TaskEntity[]) => void) | undefined;
-}
-
-function TaskGroupSection({
-  group,
-  tagMap,
-  todayIso,
-  selectedTaskId,
-  sortableEnabled,
-  swipeEnabled,
-  viewMode,
-  onSelectTask,
-}: {
-  group: TaskGroup;
-  tagMap: ReadonlyMap<string, TagEntity>;
-  todayIso: string;
-  selectedTaskId: string | null;
-  sortableEnabled: boolean;
-  swipeEnabled: boolean;
-  viewMode: SmartViewType;
-  onSelectTask: (id: string) => void;
-}) {
-  const [collapsed, setCollapsed] = useState(false);
-
-  return (
-    <m.section
-      aria-label={group.title || '任务列表'}
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.16, ease: EASE_ENTER }}
-    >
-      {group.title && (
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-4 py-1.5 md:px-6">
-          <button
-            type="button"
-            onClick={() => setCollapsed((prev) => !prev)}
-            className="flex items-center gap-1.5 text-[12px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-          >
-            <ChevronRight
-              className={`h-3.5 w-3.5 transition-transform duration-[160ms] ease-[var(--ease-standard)] ${
-                collapsed ? '' : 'rotate-90'
-              }`}
-            />
-            <span className={group.isOverdue ? 'text-[var(--date-overdue)]' : ''}>
-              {group.title}
-            </span>
-            <RollingNumber
-              value={group.tasks.length}
-              className="text-[11px] text-[var(--text-muted)]"
-            />
-          </button>
-
-          {group.isOverdue && group.tasks.length > 0 && (
-            <button
-              type="button"
-              data-testid="postpone-overdue-btn"
-              onClick={() => void postponeOverdueToToday(group.tasks, todayIso)}
-              className="rounded-[var(--radius-xs)] bg-[var(--accent-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-cobalt)] transition-[opacity,transform] duration-[var(--dur-instant)] ease-[var(--ease-spring)] hover:opacity-85 active:scale-95"
-            >
-              顺延到今天
-            </button>
-          )}
-        </div>
-      )}
-
-      <div
-        className={`grid transition-[grid-template-rows] duration-[200ms] ease-[var(--ease-standard)] ${
-          collapsed ? 'grid-rows-[0fr]' : 'grid-rows-[1fr]'
-        }`}
-      >
-        <ul className="m-0 list-none overflow-hidden p-0">
-          {group.tasks.map((task) => (
-            <TaskRow
-              key={task.id}
-              task={task}
-              tagMap={tagMap}
-              todayIso={todayIso}
-              selected={selectedTaskId === task.id}
-              sortableEnabled={sortableEnabled}
-              swipeEnabled={swipeEnabled}
-              viewMode={viewMode}
-              onSelect={onSelectTask}
-            />
-          ))}
-        </ul>
-      </div>
-    </m.section>
-  );
 }
 
 function ArchiveControlsBar({
@@ -270,22 +181,6 @@ function CompletedArchiveSection({
   );
 }
 
-async function reorderVisibleTask(flatTasks: readonly TaskEntity[], event: DragEndEvent) {
-  const { active, over } = event;
-  if (!over || active.id === over.id) return;
-  const oldIndex = flatTasks.findIndex((t) => t.id === active.id);
-  const newIndex = flatTasks.findIndex((t) => t.id === over.id);
-  if (oldIndex < 0 || newIndex < 0) return;
-
-  const remaining = flatTasks.filter((t) => t.id !== active.id);
-  const prev = newIndex > 0 ? remaining[newIndex - 1]?.sortOrder : null;
-  const next = newIndex < remaining.length ? remaining[newIndex]?.sortOrder : null;
-  await repos.updateTask(String(active.id), {
-    sortOrder: generateKeyBetween(prev ?? null, next ?? null),
-  });
-  syncController.notifyLocalChange();
-}
-
 const EMPTY_TASKS: TaskEntity[] = [];
 
 function useTaskListState(sortByOverride: TaskSortBy) {
@@ -362,61 +257,73 @@ function TaskListScrollBody({
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } }),
   );
+  const dnd = useTaskListDnd(state.groups);
 
   const viewKey = `${effectiveView}:${state.activeListId ?? ''}:${state.activeTagId ?? ''}`;
 
   return (
-    <ScrollShadowContainer scrollRef={scrollRef} testId="task-list-scroll" shadowSize="md">
-      {isMobile && <PullToSyncIndicator {...pull} />}
-      <m.div
-        key={viewKey}
-        initial={{ opacity: 0.55, y: 4 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.16, ease: EASE_ENTER }}
-      >
-        <DndContext
-          sensors={sensors}
-          collisionDetection={closestCenter}
-          onDragEnd={(event) => void reorderVisibleTask(state.flatTasks, event)}
+    <DndContext
+      sensors={sensors}
+      collisionDetection={detectTaskListCollision}
+      modifiers={[restrictToVerticalAxis]}
+      onDragStart={dnd.handleDragStart}
+      onDragOver={dnd.handleDragOver}
+      onDragEnd={dnd.handleDragEnd}
+      onDragCancel={dnd.handleDragCancel}
+    >
+      <ScrollShadowContainer scrollRef={scrollRef} testId="task-list-scroll" shadowSize="md">
+        {isMobile && <PullToSyncIndicator {...pull} />}
+        <m.div
+          key={viewKey}
+          initial={{ opacity: 0.55, y: 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.16, ease: EASE_ENTER }}
         >
-          <SortableContext
-            items={state.flatTasks.map((t) => t.id)}
-            strategy={verticalListSortingStrategy}
-          >
-            {state.groups.map((group) => (
-              <TaskGroupSection
-                key={group.id}
-                group={group}
-                tagMap={state.tagMap}
-                todayIso={state.todayIso}
-                selectedTaskId={selectedTaskId}
-                sortableEnabled={sortableEnabled}
-                swipeEnabled={swipeEnabled}
-                viewMode={effectiveView}
-                onSelectTask={setSelectedTaskId}
-              />
-            ))}
-          </SortableContext>
-        </DndContext>
+          {dnd.displayedGroups.map((group) => (
+            <TaskGroupSection
+              key={group.id}
+              group={group}
+              tagMap={state.tagMap}
+              todayIso={state.todayIso}
+              selectedTaskId={selectedTaskId}
+              sortableEnabled={sortableEnabled}
+              swipeEnabled={swipeEnabled}
+              viewMode={effectiveView}
+              activeTaskId={dnd.activeTaskId}
+              sourceGroupId={dnd.sourceGroupId}
+              onSelectTask={setSelectedTaskId}
+            />
+          ))}
 
-        {state.flatTasks.length === 0 && (
-          <TaskEmptyOnboarding
-            effectiveView={effectiveView}
-            totalTaskCount={state.totalTaskCount}
-            isMobile={isMobile}
-          />
-        )}
+          {state.flatTasks.length === 0 && (
+            <TaskEmptyOnboarding
+              effectiveView={effectiveView}
+              totalTaskCount={state.totalTaskCount}
+              isMobile={isMobile}
+            />
+          )}
 
-        {effectiveView === 'completed' && (
-          <CompletedArchiveSection
+          {effectiveView === 'completed' && (
+            <CompletedArchiveSection
+              tagMap={state.tagMap}
+              todayIso={state.todayIso}
+              selectedTaskId={selectedTaskId}
+              onSelectTask={setSelectedTaskId}
+            />
+          )}
+        </m.div>
+      </ScrollShadowContainer>
+
+      <DragOverlay dropAnimation={TASK_DROP_ANIMATION}>
+        {dnd.activeTask ? (
+          <TaskRowDragOverlay
+            task={dnd.activeTask}
             tagMap={state.tagMap}
             todayIso={state.todayIso}
-            selectedTaskId={selectedTaskId}
-            onSelectTask={setSelectedTaskId}
           />
-        )}
-      </m.div>
-    </ScrollShadowContainer>
+        ) : null}
+      </DragOverlay>
+    </DndContext>
   );
 }
 

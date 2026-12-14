@@ -198,14 +198,11 @@ function TaskRowInner({
     <div
       onClick={() => onSelect(task.id)}
       data-testid={`task-row-${task.id}`}
-      style={isDragging ? { boxShadow: 'var(--shadow-elevated)' } : undefined}
       className={`group relative flex min-h-[48px] w-full items-center gap-2 px-3 py-1.5 text-left transition-[background-color,transform] duration-[var(--dur-instant)] md:min-h-[40px] md:px-5 ${
         selected ? 'bg-[var(--bg-selected)]' : 'hover:bg-[var(--bg-hover)]'
-      } ${
-        isDragging
-          ? 'scale-[1.015] rounded-[var(--radius-sm)] bg-[var(--bg-elevated)]'
-          : 'active:scale-[0.995]'
-      } ${isLandingPulse && !selected && !isDragging ? 'enaga-task-landing-pulse' : ''}`}
+      } ${isDragging ? '' : 'active:scale-[0.995]'} ${
+        isLandingPulse && !selected && !isDragging ? 'enaga-task-landing-pulse' : ''
+      }`}
     >
       <span
         aria-hidden="true"
@@ -217,10 +214,15 @@ function TaskRowInner({
         <button
           type="button"
           aria-label="拖拽排序"
+          data-drag-handle="true"
           onClick={(e) => e.stopPropagation()}
           {...dragAttributes}
           {...dragListeners}
-          className="hidden -translate-x-0.5 cursor-grab text-[var(--text-muted)] opacity-0 transition-[opacity,transform] duration-[var(--dur-fast)] group-hover:translate-x-0 group-hover:opacity-100 md:inline-flex"
+          className={`hidden touch-none cursor-grab text-[var(--text-muted)] transition-[opacity,transform] duration-[var(--dur-fast)] active:cursor-grabbing md:inline-flex ${
+            isDragging
+              ? 'translate-x-0 opacity-100'
+              : '-translate-x-0.5 opacity-0 group-hover:translate-x-0 group-hover:opacity-100'
+          }`}
         >
           <GripVertical className="h-3.5 w-3.5" />
         </button>
@@ -254,6 +256,43 @@ function TaskRowInner({
   );
 }
 
+export function TaskRowDragOverlay({
+  task,
+  tagMap,
+  todayIso,
+}: {
+  task: TaskEntity;
+  tagMap: ReadonlyMap<string, TagEntity>;
+  todayIso: string;
+}) {
+  const isCompleted = task.status === 'completed';
+  return (
+    <div
+      data-testid="task-drag-overlay"
+      style={{ boxShadow: 'var(--shadow-elevated)' }}
+      className="pointer-events-none flex min-h-[48px] w-full scale-[1.015] items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 py-1.5 text-left md:min-h-[40px] md:px-5"
+    >
+      <span className="hidden cursor-grabbing text-[var(--text-muted)] md:inline-flex">
+        <GripVertical className="h-3.5 w-3.5" />
+      </span>
+      <PriorityCheckbox
+        checked={isCompleted}
+        priority={task.priority}
+        onChange={() => {}}
+        stopPropagation={false}
+      />
+      <span
+        className={`min-w-0 flex-1 truncate text-left text-[15px] leading-[21px] md:text-[14px] md:leading-5 ${
+          isCompleted ? 'text-[var(--text-disabled)] line-through' : 'text-[var(--text-primary)]'
+        }`}
+      >
+        {task.title}
+      </span>
+      <TaskMetaBadges task={task} tagMap={tagMap} todayIso={todayIso} isCompleted={isCompleted} />
+    </div>
+  );
+}
+
 export const TaskRow = memo(function TaskRow({
   task,
   tagMap,
@@ -274,16 +313,12 @@ export const TaskRow = memo(function TaskRow({
   return (
     <li
       ref={setNodeRef}
-      style={{ transform: CSS.Transform.toString(transform), transition }}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
       className={`grid border-b border-[var(--border-subtle)] transition-[grid-template-rows,opacity] duration-[200ms] ease-[var(--ease-exit)] ${
-        isDragging ? 'relative z-20' : ''
+        isDragging ? 'relative z-10 opacity-30' : ''
       } ${collapsing ? 'grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr] opacity-100'}`}
     >
-      <div
-        className={`${isDragging ? 'overflow-visible' : 'overflow-hidden'} ${
-          isFreshTask ? 'enaga-task-enter' : ''
-        }`}
-      >
+      <div className={`overflow-hidden ${isFreshTask ? 'enaga-task-enter' : ''}`}>
         <SwipeableTaskRow
           enabled={swipeEnabled && viewMode !== 'trash'}
           onRescheduleToday={() => void rescheduleTaskDate(task.id, todayIso)}
