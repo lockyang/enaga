@@ -1,7 +1,7 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
-import { VitePWA } from 'vite-plugin-pwa';
+import { VitePWA, type ManifestOptions } from 'vite-plugin-pwa';
 
 function createBuildId(): string {
   const now = new Date();
@@ -68,6 +68,8 @@ export default defineConfig({
         navigateFallback: '/index.html',
       },
       manifest: {
+        id: '/',
+        scope: '/',
         name: 'Enaga',
         short_name: 'Enaga',
         description: 'personal task manager with Google Drive sync',
@@ -75,6 +77,9 @@ export default defineConfig({
         background_color: '#ffffff',
         display: 'standalone',
         start_url: '/',
+        launch_handler: {
+          client_mode: ['focus-existing', 'auto'],
+        },
         icons: [
           {
             src: '/icons/icon-192.png',
@@ -93,7 +98,7 @@ export default defineConfig({
             purpose: 'maskable',
           },
         ],
-      },
+      } as Partial<ManifestOptions> & { launch_handler: { client_mode: string[] } },
       injectManifest: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
       },

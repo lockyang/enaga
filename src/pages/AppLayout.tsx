@@ -143,6 +143,52 @@ function useServiceWorkerNavigation() {
   }, [navigate]);
 }
 
+interface LaunchParams {
+  readonly targetURL?: string | null;
+}
+
+interface LaunchQueue {
+  setConsumer(consumer: (params: LaunchParams) => void): void;
+}
+
+const LAUNCH_DENIED_PREFIXES = ['/api/', '/oauth/', '/.well-known/'];
+const LAUNCH_DENIED_EXACT = new Set(['/mcp', '/privacy', '/privacy.html', '/terms', '/terms.html']);
+
+function usePwaLaunchQueue() {
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const launchQueue = (window as Window & { launchQueue?: LaunchQueue }).launchQueue;
+    if (!launchQueue || typeof launchQueue.setConsumer !== 'function') return;
+
+    launchQueue.setConsumer((params) => {
+      if (!params.targetURL) return;
+      let parsed: URL;
+      try {
+        parsed = new URL(params.targetURL, window.location.origin);
+      } catch {
+        return;
+      }
+      if (parsed.origin !== window.location.origin) return;
+      if (
+        LAUNCH_DENIED_PREFIXES.some((prefix) => parsed.pathname.startsWith(prefix)) ||
+        LAUNCH_DENIED_EXACT.has(parsed.pathname)
+      ) {
+        return;
+      }
+      if (parsed.pathname === '/' && !parsed.search && !parsed.hash) {
+        return;
+      }
+      const relativeUrl = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+      const currentRelativeUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      if (relativeUrl !== currentRelativeUrl) {
+        void navigate(relativeUrl);
+      }
+    });
+  }, [navigate]);
+}
+
 function useAppLifecycle() {
   useEffect(() => {
     let active = true;
@@ -275,6 +321,7 @@ export function AppLayout() {
 
   useRouteStoreSync();
   useServiceWorkerNavigation();
+  usePwaLaunchQueue();
   useClipboardScheduleTrigger(viewport === 'mobile');
   useAppLifecycle();
   useTaskKeyboardNavigation(viewport, quickAddInputRef, visibleTasksRef);

@@ -54,7 +54,14 @@ cleanupOutdatedCaches();
 precacheAndRoute(self.__WB_MANIFEST);
 registerRoute(
   new NavigationRoute(createHandlerBoundToURL('/index.html'), {
-    denylist: [/^\/api\//, /^\/privacy(?:\.html)?$/, /^\/terms(?:\.html)?$/],
+    denylist: [
+      /^\/api\//,
+      /^\/oauth\//,
+      /^\/\.well-known\//,
+      /^\/mcp(?:\/|$)/,
+      /^\/privacy(?:\.html)?$/,
+      /^\/terms(?:\.html)?$/,
+    ],
   }),
 );
 clientsClaim();
