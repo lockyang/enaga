@@ -192,6 +192,45 @@ function SidebarV2Section({ onNavigate }: { readonly onNavigate?: (() => void) |
   );
 }
 
+function SidebarBrandHeader() {
+  return (
+    <div className="mb-2 flex items-center gap-2 px-2 pt-0.5">
+      <img src="/icons/favicon.svg" alt="Enaga" className="h-5 w-5 shrink-0" />
+      <span className="text-[14px] font-semibold tracking-tight text-[var(--text-primary)]">
+        Enaga
+      </span>
+    </div>
+  );
+}
+
+function SidebarLegalFooter() {
+  return (
+    <div className="mt-2 flex items-center gap-2 px-2 pt-1 text-[11px] text-[var(--text-muted)]">
+      <span>Enaga</span>
+      <span aria-hidden="true">·</span>
+      <a
+        href="/privacy"
+        target="_blank"
+        rel="noopener noreferrer"
+        title="Privacy Policy"
+        className="hover:text-[var(--text-primary)] hover:underline"
+      >
+        隐私政策
+      </a>
+      <span aria-hidden="true">·</span>
+      <a
+        href="/terms"
+        target="_blank"
+        rel="noopener noreferrer"
+        title="Terms of Service"
+        className="hover:text-[var(--text-primary)] hover:underline"
+      >
+        服务条款
+      </a>
+    </div>
+  );
+}
+
 export function SidebarContent({
   onNavigate,
   isMobile = false,
@@ -230,6 +269,7 @@ export function SidebarContent({
       data-testid="sidebar-content"
       className="flex h-full flex-col bg-[var(--bg-sidebar)] px-2.5 py-3 text-[var(--text-primary)]"
     >
+      <SidebarBrandHeader />
       <SidebarSyncPill onOpenSettings={handleOpenSettings} />
 
       <ScrollShadowContainer shadowSize="sm" scrollClassName="pr-0.5">
@@ -261,6 +301,8 @@ export function SidebarContent({
           onOpenSettings={handleOpenSettings}
         />
       ) : null}
+
+      <SidebarLegalFooter />
 
       <ListDialog
         open={dialogs.listDialogOpen}
