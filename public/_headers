@@ -21,3 +21,15 @@
 
 /manifest.webmanifest
   Cache-Control: no-cache, must-revalidate
+
+/privacy
+  Cache-Control: no-cache, must-revalidate
+
+/privacy.html
+  Cache-Control: no-cache, must-revalidate
+
+/terms
+  Cache-Control: no-cache, must-revalidate
+
+/terms.html
+  Cache-Control: no-cache, must-revalidate

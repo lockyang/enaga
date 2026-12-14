@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Terms of Service — Enaga</title>
+    <link rel="icon" type="image/svg+xml" href="/icons/favicon.svg" />
+    <style>
+      :root {
+        --bg: #f8fafc;
+        --card: #ffffff;
+        --text: #0f172a;
+        --muted: #475569;
+        --border: #e2e8f0;
+        --accent: #3f74b8;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #050608;
+          --card: #0f1218;
+          --text: #e2e8f0;
+          --muted: #94a3b8;
+          --border: #1e293b;
+          --accent: #60a5fa;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 32px 16px 64px;
+        font-family:
+          -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', 'Microsoft YaHei',
+          sans-serif;
+        line-height: 1.68;
+        background: var(--bg);
+        color: var(--text);
+      }
+      main {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 32px 28px;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 20px;
+        padding-bottom: 16px;
+        border-bottom: 1px solid var(--border);
+      }
+      header img {
+        width: 36px;
+        height: 36px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 1.5rem;
+      }
+      .meta {
+        margin: 4px 0 0;
+        font-size: 0.875rem;
+        color: var(--muted);
+      }
+      h2 {
+        margin: 28px 0 8px;
+        font-size: 1.125rem;
+      }
+      p {
+        color: var(--text);
+        font-size: 0.95rem;
+      }
+      .zh {
+        margin-top: 6px;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+      a {
+        color: var(--accent);
+        text-decoration: none;
+      }
+      a:hover {
+        text-decoration: underline;
+      }
+      footer {
+        margin-top: 32px;
+        padding-top: 16px;
+        border-top: 1px solid var(--border);
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+        font-size: 0.875rem;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="/icons/favicon.svg" alt="Enaga" />
+        <div>
+          <h1>Terms of Service / 服务条款</h1>
+          <p class="meta">Enaga · Last updated: December 14, 2026</p>
+        </div>
+      </header>
+
+      <h2>1. Service Overview &amp; Open-Source License</h2>
+      <p>
+        Enaga is an open-source personal task and time management web application licensed under the
+        <a
+          href="https://github.com/lockyang/enaga/blob/main/LICENSE"
+          target="_blank"
+          rel="noopener noreferrer"
+          >MIT License</a
+        >. By using a hosted or self-hosted instance of Enaga, you agree to these terms.
+      </p>
+      <p class="zh">
+        Enaga 是一款基于 MIT 开源协议发布的个人任务与时间管理应用。使用本应用即表示您同意以下条款。
+      </p>
+
+      <h2>2. User Data &amp; Backups</h2>
+      <p>
+        You retain full ownership of all tasks and data you create in Enaga. Because Enaga is
+        local-first and stores cloud backups in your own Google Drive, you are responsible for
+        maintaining your own Google account access and exporting JSON backups if needed.
+      </p>
+      <p class="zh">
+        您在 Enaga 中创建的所有任务与数据完全归您所有。由于应用采用本地优先设计并直接同步到您自己的
+        Google Drive，请自行妥善管理 Google 账号权限或定期通过本地 JSON 导出备份。
+      </p>
+
+      <h2>3. Third-Party Services</h2>
+      <p>
+        Optional integrations—including Google Drive synchronization, Web Push services provided by
+        your browser vendor, and user-configured Bark or Webhook endpoints—are governed by the
+        respective third-party terms and availability.
+      </p>
+      <p class="zh">
+        可选的第三方集成（包括 Google Drive 同步、浏览器厂商提供的 Web Push 通道以及用户自行配置的
+        Bark / Webhook 地址）受对应第三方服务条款及可用性约束。
+      </p>
+
+      <h2>4. Acceptable Use</h2>
+      <p>
+        You agree not to abuse, overload, or attempt unauthorized access to the hosting
+        infrastructure, OAuth proxy endpoints, or push notification scheduler.
+      </p>
+      <p class="zh">
+        请勿滥用、恶意高频请求或尝试未授权访问托管服务、OAuth 代理接口或推送调度服务。
+      </p>
+
+      <h2>5. Disclaimer of Warranties</h2>
+      <p>
+        Enaga is provided "AS IS" and "AS AVAILABLE", without warranty of any kind, express or
+        implied, including but not limited to fitness for a particular purpose or uninterrupted
+        availability.
+      </p>
+      <p class="zh">
+        本应用按“现状”和“可用状态”提供，不附带任何明示或暗示的担保（包括适用性、不中断可用性等）。
+      </p>
+
+      <h2>6. Contact</h2>
+      <p>
+        Questions about these terms may be submitted via
+        <a href="https://github.com/lockyang/enaga/issues" target="_blank" rel="noopener noreferrer"
+          >github.com/lockyang/enaga/issues</a
+        >.
+      </p>
+
+      <footer>
+        <a href="/">← Back to Enaga / 返回应用</a>
+        <a href="/privacy">Privacy Policy / 隐私权政策</a>
+      </footer>
+    </main>
+  </body>
+</html>

@@ -66,6 +66,30 @@ function SyncStatusCard({ syncState }: { readonly syncState: SyncStateSnapshot }
   );
 }
 
+function SyncLegalLinks() {
+  return (
+    <div className="flex items-center gap-3 text-[12px] text-[var(--text-muted)]">
+      <a
+        href="/privacy"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="hover:text-[var(--text-primary)] hover:underline"
+      >
+        隐私权政策
+      </a>
+      <span aria-hidden="true">·</span>
+      <a
+        href="/terms"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="hover:text-[var(--text-primary)] hover:underline"
+      >
+        服务条款
+      </a>
+    </div>
+  );
+}
+
 export function SyncSettingsPanel() {
   const syncState = useAppStore((state) => state.syncState);
   const showToast = useAppStore((state) => state.showToast);
@@ -146,6 +170,8 @@ export function SyncSettingsPanel() {
           </>
         ) : null}
       </div>
+
+      <SyncLegalLinks />
     </div>
   );
 }

@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Privacy Policy — Enaga</title>
+    <link rel="icon" type="image/svg+xml" href="/icons/favicon.svg" />
+    <style>
+      :root {
+        --bg: #f8fafc;
+        --card: #ffffff;
+        --text: #0f172a;
+        --muted: #475569;
+        --border: #e2e8f0;
+        --accent: #3f74b8;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #050608;
+          --card: #0f1218;
+          --text: #e2e8f0;
+          --muted: #94a3b8;
+          --border: #1e293b;
+          --accent: #60a5fa;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 32px 16px 64px;
+        font-family:
+          -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', 'Microsoft YaHei',
+          sans-serif;
+        line-height: 1.68;
+        background: var(--bg);
+        color: var(--text);
+      }
+      main {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 32px 28px;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 20px;
+        padding-bottom: 16px;
+        border-bottom: 1px solid var(--border);
+      }
+      header img {
+        width: 36px;
+        height: 36px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 1.5rem;
+      }
+      .meta {
+        margin: 4px 0 0;
+        font-size: 0.875rem;
+        color: var(--muted);
+      }
+      h2 {
+        margin: 28px 0 8px;
+        font-size: 1.125rem;
+      }
+      p,
+      li {
+        color: var(--text);
+        font-size: 0.95rem;
+      }
+      .zh {
+        margin-top: 6px;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+      a {
+        color: var(--accent);
+        text-decoration: none;
+      }
+      a:hover {
+        text-decoration: underline;
+      }
+      code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.85em;
+      }
+      footer {
+        margin-top: 32px;
+        padding-top: 16px;
+        border-top: 1px solid var(--border);
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+        font-size: 0.875rem;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="/icons/favicon.svg" alt="Enaga" />
+        <div>
+          <h1>Privacy Policy / 隐私权政策</h1>
+          <p class="meta">Enaga · Last updated: December 14, 2026</p>
+        </div>
+      </header>
+
+      <h2>1. Local-First Data Storage</h2>
+      <p>
+        Enaga is an open-source, local-first personal task manager. By default, your tasks, lists,
+        folders, tags, focus timer sessions, habits, and app settings are stored solely in your
+        browser's local IndexedDB (<code>enaga_db</code>) and are never uploaded to any third-party
+        database.
+      </p>
+      <p class="zh">
+        Enaga
+        是一款开源、本地优先的个人任务管理应用。默认情况下，您的任务、清单、文件夹、标签、番茄钟记录、习惯与偏好设置仅存储在您浏览器的本地
+        IndexedDB（<code>enaga_db</code>）中，不会上传至任何第三方数据库。
+      </p>
+
+      <h2>2. Google Account &amp; Google Drive Sync</h2>
+      <p>
+        If you choose to connect Google Drive sync, Enaga requests the following OAuth 2.0 scopes:
+        <code>openid</code>, <code>email</code>, <code>profile</code>, and
+        <code>https://www.googleapis.com/auth/drive.file</code>.
+      </p>
+      <ul>
+        <li>
+          <strong>Profile info</strong> (<code>email</code>, <code>name</code>,
+          <code>picture</code>): displayed in the sync settings panel to show which Google account
+          is connected.
+        </li>
+        <li>
+          <strong>Google Drive access</strong> (<code>drive.file</code>): limited strictly to files
+          and the <code>Enaga/</code> folder created by Enaga itself (such as
+          <code>state-active.json</code>, yearly <code>archive-YYYY.json</code>, and rolling
+          <code>backups/</code>). Enaga cannot view, read, or modify any other files in your Google
+          Drive.
+        </li>
+        <li>
+          <strong>Encrypted session cookies</strong>: refresh tokens are stored in an AES-256-GCM
+          encrypted, <code>HttpOnly</code>, <code>Secure</code>, <code>SameSite=Lax</code> cookie
+          (<code>__Secure-enaga_auth</code>) solely to renew short-lived Google access tokens.
+        </li>
+      </ul>
+      <p class="zh">
+        如果您主动开启 Google Drive 同步，Enaga 仅申请
+        <code>openid</code>、<code>email</code>、<code>profile</code> 与
+        <code>https://www.googleapis.com/auth/drive.file</code>
+        权限：基本资料仅用于在设置页展示已连接账号；<code>drive.file</code> 仅能读写 Enaga
+        自己创建的 <code>Enaga/</code> 目录及快照文件，无法访问您云盘中的其他文件；Refresh Token 经
+        AES-256-GCM 加密后仅保存在 <code>HttpOnly</code> Cookie 中用于刷新访问令牌。
+      </p>
+
+      <h2>3. Optional Reminder Notifications</h2>
+      <p>
+        If you opt into remote reminder notifications (Web Push, Bark, or custom Webhooks),
+        scheduled reminder titles, fire times, and channel endpoints are stored in an isolated
+        per-user Cloudflare Durable Object solely to deliver notifications on schedule.
+      </p>
+      <p class="zh">
+        如果您主动开启提醒推送（Web Push、Bark 或自定义
+        Webhook），仅会将待触发的提醒标题、时间与推送订阅端点存储在按用户隔离的 Cloudflare Durable
+        Object 中，仅用于按时投递提醒。
+      </p>
+
+      <h2>4. Google API Services User Data Policy (Limited Use)</h2>
+      <p>
+        Enaga's use and transfer to any other app of information received from Google APIs adheres
+        to the
+        <a
+          href="https://developers.google.com/terms/api-services-user-data-policy"
+          target="_blank"
+          rel="noopener noreferrer"
+          >Google API Services User Data Policy</a
+        >, including the Limited Use requirements. Google user data is never sold, used for
+        advertising, shared with data brokers, or used to train AI/ML models.
+      </p>
+      <p class="zh">
+        Enaga 对来自 Google API 的用户数据的使用完全遵守《Google API 服务用户数据政策》（含“有限使用
+        / Limited Use”要求）：绝不出售、绝不用于广告投放、绝不用于训练任何 AI/ML 模型。
+      </p>
+
+      <h2>5. Data Retention, Deletion &amp; Revocation</h2>
+      <p>
+        You retain full control over your data at all times. You may disconnect Google Drive sync in
+        Settings, clear browser site storage, delete the <code>Enaga/</code> folder directly in
+        Google Drive, or revoke Enaga's access from
+        <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer"
+          >Google Account Permissions</a
+        >.
+      </p>
+      <p class="zh">
+        您随时可以彻底删除或撤销数据：在应用“设置”中断开 Google Drive
+        连接、清除浏览器站点数据、直接在 Google Drive 中删除 <code>Enaga/</code> 文件夹，或在 Google
+        账号权限页面撤销授权。
+      </p>
+
+      <h2>6. Contact &amp; Source Code</h2>
+      <p>
+        For privacy questions or bug reports, please open an issue at
+        <a href="https://github.com/lockyang/enaga/issues" target="_blank" rel="noopener noreferrer"
+          >github.com/lockyang/enaga/issues</a
+        >.
+      </p>
+
+      <footer>
+        <a href="/">← Back to Enaga / 返回应用</a>
+        <a href="/terms">Terms of Service / 服务条款</a>
+      </footer>
+    </main>
+  </body>
+</html>
