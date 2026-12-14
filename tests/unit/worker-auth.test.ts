@@ -550,4 +550,117 @@ describe('worker OAuth proxy routes', () => {
       expect(setCookies.find((c) => c.startsWith(`${cookieName}=`))).toContain('Max-Age=0');
     }
   });
+
+  it('trims whitespace around OAuth secrets in login, callback, and refresh', async () => {
+    const paddedEnv = createAuthEnv({
+      GOOGLE_CLIENT_ID: '  test-client-id.apps.googleusercontent.com\n',
+      GOOGLE_CLIENT_SECRET: ' test-client-secret \r\n',
+      COOKIE_ENCRYPTION_KEY: `  ${TEST_KEY}\n`,
+    });
+
+    const loginRes = await handleAuthRequest(
+      new Request('https://app.enaga.test/api/auth/login'),
+      paddedEnv,
+    );
+    expect(loginRes.status).toBe(302);
+    const loginLocation = new URL(loginRes.headers.get('location') ?? '');
+    expect(loginLocation.searchParams.get('client_id')).toBe(
+      'test-client-id.apps.googleusercontent.com',
+    );
+
+    const stateCookie = extractCookieValue(getSetCookies(loginRes), OAUTH_STATE_COOKIE) ?? '';
+    const stateParam = loginLocation.searchParams.get('state') ?? '';
+
+    const callbackFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === 'https://oauth2.googleapis.com/token') {
+        const params = new URLSearchParams(String(init?.body ?? ''));
+        expect(params.get('client_id')).toBe('test-client-id.apps.googleusercontent.com');
+        expect(params.get('client_secret')).toBe('test-client-secret');
+        return new Response(
+          JSON.stringify({
+            access_token: 'at-1',
+            refresh_token: '1//rt-1',
+            id_token: makeFakeIdToken({ email: 'trim@example.com' }),
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      return new Response(JSON.stringify({ email: 'trim@example.com' }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    });
+
+    const callbackRes = await handleAuthRequest(
+      new Request(`https://app.enaga.test/api/auth/callback?code=auth-code&state=${stateParam}`, {
+        headers: { cookie: `${OAUTH_STATE_COOKIE}=${stateCookie}` },
+      }),
+      paddedEnv,
+      callbackFetch as unknown as typeof fetch,
+    );
+    expect(callbackRes.status).toBe(302);
+
+    const authCookie = extractCookieValue(getSetCookies(callbackRes), AUTH_COOKIE) ?? '';
+    const refreshFetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const params = new URLSearchParams(String(init?.body ?? ''));
+      expect(params.get('client_id')).toBe('test-client-id.apps.googleusercontent.com');
+      expect(params.get('client_secret')).toBe('test-client-secret');
+      return new Response(JSON.stringify({ access_token: 'at-2', expires_in: 3600 }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    });
+
+    const refreshRes = await handleAuthRequest(
+      new Request('https://app.enaga.test/api/auth/refresh', {
+        method: 'POST',
+        headers: {
+          origin: 'https://app.enaga.test',
+          cookie: `${AUTH_COOKIE}=${authCookie}`,
+        },
+      }),
+      paddedEnv,
+      refreshFetch as unknown as typeof fetch,
+    );
+    expect(refreshRes.status).toBe(200);
+  });
+
+  it('surfaces upstream Google OAuth error details on token_exchange_failed', async () => {
+    const env = createAuthEnv();
+    const encryptedState = await encryptJson(
+      {
+        state: 'state-123',
+        codeVerifier: 'verifier-123',
+        redirectUri: 'https://app.enaga.test/api/auth/callback',
+      },
+      TEST_KEY,
+    );
+    const fetchMock = vi.fn(async () => {
+      return new Response(
+        JSON.stringify({
+          error: 'invalid_client',
+          error_description: 'Unauthorized',
+        }),
+        { status: 401, headers: { 'content-type': 'application/json' } },
+      );
+    });
+
+    const res = await handleAuthRequest(
+      new Request('https://app.enaga.test/api/auth/callback?code=bad-code&state=state-123', {
+        headers: { cookie: `${OAUTH_STATE_COOKIE}=${encryptedState}` },
+      }),
+      env,
+      fetchMock as unknown as typeof fetch,
+    );
+
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({
+      error: 'token_exchange_failed',
+      upstreamStatus: 401,
+      googleError: 'invalid_client',
+      googleErrorDescription: 'Unauthorized',
+    });
+    const setCookies = getSetCookies(res);
+    expect(setCookies.find((c) => c.startsWith(`${OAUTH_STATE_COOKIE}=`))).toContain('Max-Age=0');
+  });
 });

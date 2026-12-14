@@ -29,6 +29,39 @@ interface GoogleTokenResponse {
   expires_in?: number;
 }
 
+interface GoogleOAuthErrorDetails {
+  upstreamStatus: number;
+  googleError?: string;
+  googleErrorDescription?: string;
+}
+
+function readTrimmed(value: string | undefined): string {
+  return value?.trim() ?? '';
+}
+
+async function readGoogleOAuthError(res: Response): Promise<GoogleOAuthErrorDetails> {
+  const details: GoogleOAuthErrorDetails = { upstreamStatus: res.status };
+  try {
+    const raw: unknown = await res.json();
+    if (!raw || typeof raw !== 'object') {
+      return details;
+    }
+    const record = raw as Record<string, unknown>;
+    if (typeof record.error === 'string' && record.error.trim().length > 0) {
+      details.googleError = record.error.trim().slice(0, 64);
+    }
+    if (
+      typeof record.error_description === 'string' &&
+      record.error_description.trim().length > 0
+    ) {
+      details.googleErrorDescription = record.error_description.trim().slice(0, 200);
+    }
+  } catch {
+    // Ignore non-JSON error responses from upstream.
+  }
+  return details;
+}
+
 export function authJson(payload: unknown, status: number, cookies: string[] = []): Response {
   const headers = new Headers({
     'content-type': 'application/json; charset=utf-8',
@@ -158,7 +191,8 @@ async function fetchGoogleUser(
 }
 
 async function readAuthSession(request: Request, env: Env): Promise<AuthSessionPayload | null> {
-  if (!env.COOKIE_ENCRYPTION_KEY) {
+  const cookieKey = readTrimmed(env.COOKIE_ENCRYPTION_KEY);
+  if (!cookieKey) {
     return null;
   }
   const cookies = parseCookies(request.headers.get('cookie'));
@@ -166,7 +200,7 @@ async function readAuthSession(request: Request, env: Env): Promise<AuthSessionP
   if (!token) {
     return null;
   }
-  const payload = await decryptJson<AuthSessionPayload>(token, env.COOKIE_ENCRYPTION_KEY);
+  const payload = await decryptJson<AuthSessionPayload>(token, cookieKey);
   if (
     !payload ||
     typeof payload.refreshToken !== 'string' ||
@@ -181,7 +215,9 @@ async function readAuthSession(request: Request, env: Env): Promise<AuthSessionP
 }
 
 export async function handleLogin(request: Request, env: Env): Promise<Response> {
-  if (!env.GOOGLE_CLIENT_ID || !env.COOKIE_ENCRYPTION_KEY) {
+  const clientId = readTrimmed(env.GOOGLE_CLIENT_ID);
+  const cookieKey = readTrimmed(env.COOKIE_ENCRYPTION_KEY);
+  if (!clientId || !cookieKey) {
     return authJson({ error: 'oauth_not_configured' }, 500);
   }
 
@@ -191,13 +227,13 @@ export async function handleLogin(request: Request, env: Env): Promise<Response>
   const codeChallenge = await computePkceChallenge(codeVerifier);
 
   const statePayload: OAuthStatePayload = { state, codeVerifier, redirectUri };
-  const encryptedState = await encryptJson(statePayload, env.COOKIE_ENCRYPTION_KEY);
+  const encryptedState = await encryptJson(statePayload, cookieKey);
   const stateCookie = serializeCookie(OAUTH_STATE_COOKIE, encryptedState, {
     maxAge: STATE_MAX_AGE_SECONDS,
   });
 
   const authUrl = new URL(GOOGLE_AUTH_URL);
-  authUrl.searchParams.set('client_id', env.GOOGLE_CLIENT_ID);
+  authUrl.searchParams.set('client_id', clientId);
   authUrl.searchParams.set('redirect_uri', redirectUri);
   authUrl.searchParams.set('response_type', 'code');
   authUrl.searchParams.set('scope', OAUTH_SCOPE);
@@ -225,8 +261,8 @@ async function exchangeAuthCode(
 ): Promise<Response> {
   const body = new URLSearchParams({
     code,
-    client_id: env.GOOGLE_CLIENT_ID ?? '',
-    client_secret: env.GOOGLE_CLIENT_SECRET ?? '',
+    client_id: readTrimmed(env.GOOGLE_CLIENT_ID),
+    client_secret: readTrimmed(env.GOOGLE_CLIENT_SECRET),
     redirect_uri: stateData.redirectUri,
     grant_type: 'authorization_code',
     code_verifier: stateData.codeVerifier,
@@ -244,7 +280,10 @@ export async function handleCallback(
   env: Env,
   fetchImpl: typeof fetch,
 ): Promise<Response> {
-  if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET || !env.COOKIE_ENCRYPTION_KEY) {
+  const clientId = readTrimmed(env.GOOGLE_CLIENT_ID);
+  const clientSecret = readTrimmed(env.GOOGLE_CLIENT_SECRET);
+  const cookieKey = readTrimmed(env.COOKIE_ENCRYPTION_KEY);
+  if (!clientId || !clientSecret || !cookieKey) {
     return authJson({ error: 'oauth_not_configured' }, 500);
   }
 
@@ -268,7 +307,7 @@ export async function handleCallback(
   const cookies = parseCookies(request.headers.get('cookie'));
   const rawStateCookie = cookies[OAUTH_STATE_COOKIE];
   const savedState = rawStateCookie
-    ? await decryptJson<OAuthStatePayload>(rawStateCookie, env.COOKIE_ENCRYPTION_KEY)
+    ? await decryptJson<OAuthStatePayload>(rawStateCookie, cookieKey)
     : null;
   if (!savedState || !constantTimeEqual(savedState.state, state)) {
     return authJson(
@@ -280,7 +319,8 @@ export async function handleCallback(
 
   const tokenRes = await exchangeAuthCode(code, savedState, env, fetchImpl);
   if (!tokenRes.ok) {
-    return authJson({ error: 'token_exchange_failed' }, 502, clearStates);
+    const details = await readGoogleOAuthError(tokenRes);
+    return authJson({ error: 'token_exchange_failed', ...details }, 502, clearStates);
   }
 
   const tokenData = (await tokenRes.json()) as GoogleTokenResponse;
@@ -294,7 +334,7 @@ export async function handleCallback(
   }
 
   const session: AuthSessionPayload = { refreshToken: tokenData.refresh_token, user };
-  const encryptedSession = await encryptJson(session, env.COOKIE_ENCRYPTION_KEY);
+  const encryptedSession = await encryptJson(session, cookieKey);
   const authCookie = serializeCookie(AUTH_COOKIE, encryptedSession, {
     maxAge: AUTH_MAX_AGE_SECONDS,
   });
@@ -315,7 +355,10 @@ export async function handleRefresh(
   if (!isSameOriginRequest(request)) {
     return authJson({ error: 'forbidden_cross_origin' }, 403);
   }
-  if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET || !env.COOKIE_ENCRYPTION_KEY) {
+  const clientId = readTrimmed(env.GOOGLE_CLIENT_ID);
+  const clientSecret = readTrimmed(env.GOOGLE_CLIENT_SECRET);
+  const cookieKey = readTrimmed(env.COOKIE_ENCRYPTION_KEY);
+  if (!clientId || !clientSecret || !cookieKey) {
     return authJson({ error: 'oauth_not_configured' }, 500);
   }
 
@@ -328,8 +371,8 @@ export async function handleRefresh(
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
-      client_id: env.GOOGLE_CLIENT_ID,
-      client_secret: env.GOOGLE_CLIENT_SECRET,
+      client_id: clientId,
+      client_secret: clientSecret,
       refresh_token: session.refreshToken,
       grant_type: 'refresh_token',
     }),
@@ -353,7 +396,7 @@ export async function handleRefresh(
       refreshToken: tokenData.refresh_token,
       user: session.user,
     };
-    const encrypted = await encryptJson(updatedSession, env.COOKIE_ENCRYPTION_KEY);
+    const encrypted = await encryptJson(updatedSession, cookieKey);
     cookies.push(serializeCookie(AUTH_COOKIE, encrypted, { maxAge: AUTH_MAX_AGE_SECONDS }));
   }
 

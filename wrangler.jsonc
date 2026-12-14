@@ -6,27 +6,27 @@
   // "routes": [
   //   {
   //     "pattern": "enaga.example.com",
-  //     "custom_domain": true,
-  //   },
+  //     "custom_domain": true
+  //   }
   // ],
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"],
+    "run_worker_first": ["/api/*"]
   },
   "durable_objects": {
     "bindings": [
       {
         "name": "PUSH_SCHEDULER",
-        "class_name": "UserPushScheduler",
-      },
-    ],
+        "class_name": "UserPushScheduler"
+      }
+    ]
   },
   "migrations": [
     {
       "tag": "v1",
-      "new_sqlite_classes": ["UserPushScheduler"],
-    },
-  ],
+      "new_sqlite_classes": ["UserPushScheduler"]
+    }
+  ]
 }

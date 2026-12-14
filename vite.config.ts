@@ -70,7 +70,7 @@ export default defineConfig({
       manifest: {
         name: 'Enaga',
         short_name: 'Enaga',
-        description: 'Local-first personal task manager with Google Drive sync',
+        description: 'personal task manager with Google Drive sync',
         theme_color: '#3f74b8',
         background_color: '#ffffff',
         display: 'standalone',

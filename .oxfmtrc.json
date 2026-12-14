@@ -5,10 +5,20 @@
   "tabWidth": 2,
   "printWidth": 100,
   "trailingComma": "all",
+  "overrides": [
+    {
+      "files": ["*.jsonc", "**/*.jsonc"],
+      "options": {
+        "trailingComma": "none"
+      }
+    }
+  ],
   "ignorePatterns": [
     "dist",
     "dev-dist",
     ".wrangler",
+    "wrangler.local.jsonc",
+    "wrangler.local.toml",
     "coverage",
     "playwright-report",
     "test-results",
