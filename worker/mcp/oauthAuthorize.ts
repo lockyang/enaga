@@ -29,7 +29,7 @@ import {
 } from './oauthTypes';
 
 const CONSENT_CSP =
-  "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'";
+  "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'";
 
 function escapeHtml(value: string): string {
   return value

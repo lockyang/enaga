@@ -145,6 +145,10 @@ async function completeFullAuthFlow(
 
   const getAuth = await handleMcpOAuthRequest(new Request(authUrl.toString()), env);
   expect(getAuth.status).toBe(200);
+  const consentCsp = getAuth.headers.get('content-security-policy') ?? '';
+  expect(consentCsp).toContain("default-src 'none'");
+  expect(consentCsp).toContain("frame-ancestors 'none'");
+  expect(consentCsp).not.toContain("form-action 'self'");
   const html = await getAuth.text();
   const csrf = extractInputValue(html, 'csrf_token');
   const consentCookie = extractCookieHeader(getAuth);
