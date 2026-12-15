@@ -1,6 +1,7 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import type * as React from 'react';
+import { useI18n } from '../../i18n';
 import { cn } from '../../lib/utils';
 
 export const Dialog = DialogPrimitive.Root;
@@ -31,6 +32,7 @@ export function DialogContent({
   style,
   ...props
 }: DialogContentProps) {
+  const { t } = useI18n();
   return (
     <DialogPortal>
       <DialogOverlay />
@@ -45,7 +47,7 @@ export function DialogContent({
         {children}
         {!hideCloseButton && (
           <DialogPrimitive.Close
-            aria-label="关闭"
+            aria-label={t('common.close')}
             className="absolute top-3.5 right-3.5 flex h-7 w-7 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-muted)] transition-colors duration-[var(--dur-instant)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] focus-visible:outline-none"
           >
             <X className="h-4 w-4" aria-hidden="true" />

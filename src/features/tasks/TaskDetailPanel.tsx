@@ -9,6 +9,7 @@ import type { TaskEntity } from '../../core/types';
 import { DEFAULT_TIMED_REMINDERS, normalizeReminders } from '../../core/reminders';
 import type { UpdateTaskPatch } from '../../db/repositories';
 import { db, repos } from '../../db/singleton';
+import { useI18n } from '../../i18n';
 import { isImeComposing } from '../../lib/ime';
 import { useAppStore } from '../../state/appStore';
 import { syncController } from '../../sync/syncRuntime';
@@ -30,10 +31,16 @@ import { completeTaskWithRepeatAndUndo, softDeleteTaskWithUndo } from './taskAct
 import { formatTimestampCompact } from './taskDateUtils';
 import { useDebouncedTaskText } from './useDebouncedTaskText';
 
-const EMPTY_SHORTCUTS: ReadonlyArray<{ keycap: string; label: string }> = [
-  { keycap: 'N', label: '快速新建' },
-  { keycap: '⌘K', label: '全局搜索' },
-  { keycap: 'Space', label: '勾选完成' },
+const EMPTY_SHORTCUTS: ReadonlyArray<{
+  keycap: string;
+  labelKey:
+    | 'tasks.detail.shortcutNew'
+    | 'tasks.detail.shortcutSearch'
+    | 'tasks.detail.shortcutComplete';
+}> = [
+  { keycap: 'N', labelKey: 'tasks.detail.shortcutNew' },
+  { keycap: '⌘K', labelKey: 'tasks.detail.shortcutSearch' },
+  { keycap: 'Space', labelKey: 'tasks.detail.shortcutComplete' },
 ];
 
 function TaskDetailToolbar({
@@ -49,6 +56,7 @@ function TaskDetailToolbar({
   onPatch: (patch: UpdateTaskPatch) => void;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   const existingReminders = normalizeReminders(task.reminders);
   const handleDueChange = (next: DueDateValue) => {
     if (!task.dueTime && next.dueTime && !next.isAllDay && existingReminders.length === 0) {
@@ -92,7 +100,7 @@ function TaskDetailToolbar({
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label={task.isPinned ? '取消置顶' : '置顶任务'}
+          aria-label={t(task.isPinned ? 'tasks.detail.unpinAria' : 'tasks.detail.pinAria')}
           onClick={() => onPatch({ isPinned: !task.isPinned })}
           className={
             task.isPinned
@@ -116,7 +124,7 @@ function TaskDetailToolbar({
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label="关闭详情"
+            aria-label={t('tasks.detail.closeAria')}
             onClick={onClose}
             className="text-[var(--text-muted)]"
           >
@@ -129,9 +137,12 @@ function TaskDetailToolbar({
 }
 
 function TaskDetailFooter({ task }: { task: TaskEntity }) {
+  const { t } = useI18n();
   return (
     <div className="flex items-center justify-between border-t border-[var(--border-subtle)] px-4 py-2.5 text-[11px] text-[var(--text-muted)]">
-      <span className="tabular-readout">创建于 {formatTimestampCompact(task.createdAt)}</span>
+      <span className="tabular-readout">
+        {t('tasks.detail.createdAt', { time: formatTimestampCompact(task.createdAt) })}
+      </span>
       <Button
         variant="ghost"
         size="sm"
@@ -140,22 +151,25 @@ function TaskDetailFooter({ task }: { task: TaskEntity }) {
         className="h-7 gap-1 px-2 text-[11px] text-[var(--status-danger)] hover:text-[var(--status-danger)]"
       >
         <Trash2 className="h-3.5 w-3.5" />
-        移入垃圾桶
+        {t('tasks.detail.moveToTrash')}
       </Button>
     </div>
   );
 }
 
 function TaskDetailEmptyState({ onCollapse }: { onCollapse: () => void }) {
+  const { t } = useI18n();
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-2.5">
-        <span className="text-[12px] font-medium text-[var(--text-muted)]">任务详情</span>
+        <span className="text-[12px] font-medium text-[var(--text-muted)]">
+          {t('tasks.detail.title')}
+        </span>
         <Button
           variant="ghost"
           size="icon-sm"
           data-testid="detail-collapse-btn"
-          aria-label="收起详情栏"
+          aria-label={t('tasks.detail.collapseAria')}
           onClick={onCollapse}
           className="text-[var(--text-muted)]"
         >
@@ -176,7 +190,7 @@ function TaskDetailEmptyState({ onCollapse }: { onCollapse: () => void }) {
           <FileText className="h-4 w-4" aria-hidden="true" />
         </m.div>
         <p className="mt-3 text-[13px] font-medium text-[var(--text-secondary)]">
-          选择一条任务查看或编辑详情
+          {t('tasks.detail.emptyHint')}
         </p>
         <div className="mt-4 flex flex-wrap items-center justify-center gap-1.5">
           {EMPTY_SHORTCUTS.map((item, idx) => (
@@ -186,7 +200,7 @@ function TaskDetailEmptyState({ onCollapse }: { onCollapse: () => void }) {
               className="enaga-keycap-pop tabular-readout inline-flex items-center gap-1 rounded-[var(--radius-xs)] border border-[var(--border-default)] bg-[var(--bg-sidebar)] px-2 py-1 text-[11px] text-[var(--text-secondary)] transition-transform duration-[var(--dur-fast)] ease-[var(--ease-spring)] hover:-translate-y-0.5"
             >
               <kbd className="font-semibold text-[var(--text-primary)]">{item.keycap}</kbd>{' '}
-              {item.label}
+              {t(item.labelKey)}
             </span>
           ))}
         </div>
@@ -204,6 +218,7 @@ function TaskDetailBody({
   onClose: () => void;
   showCloseButton: boolean;
 }) {
+  const { t } = useI18n();
   const lists = useLiveQuery(() => repos.listLists(), [], []);
   const tags = useLiveQuery(() => repos.listTags(), [], []);
   const settings = useLiveQuery(() => repos.getSettings(), []);
@@ -244,7 +259,7 @@ function TaskDetailBody({
         />
         <Input
           type="text"
-          aria-label="任务标题"
+          aria-label={t('tasks.detail.titleAria')}
           data-testid="detail-title-input"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
@@ -258,13 +273,13 @@ function TaskDetailBody({
           className="h-auto border-transparent bg-transparent px-1 py-1 text-[17px] leading-6 font-semibold shadow-none focus-visible:border-[var(--border-default)] focus-visible:bg-[var(--bg-input)]"
         />
         <Textarea
-          aria-label="任务备注"
+          aria-label={t('tasks.detail.notesAria')}
           data-testid="detail-content-input"
           value={content}
           onChange={(e) => setContent(e.target.value)}
           onBlur={flushNow}
           rows={4}
-          placeholder="添加备注或 Markdown 描述..."
+          placeholder={t('tasks.detail.notesPlaceholder')}
           className="resize-y"
         />
         <TaskListAndPrioritySelectors task={task} lists={lists} onPatch={applyPatch} />
@@ -298,19 +313,20 @@ function DesktopDetailPane({
   onExpand: () => void;
   onClearSelection: () => void;
 }) {
+  const { t } = useI18n();
   const { width, isDragging, handleProps } = usePaneResize();
 
   if (collapsed) {
     return (
       <aside
-        aria-label="任务详情"
+        aria-label={t('tasks.detail.title')}
         className="flex h-full w-9 shrink-0 flex-col items-center border-l border-[var(--border-subtle)] bg-[var(--bg-detail)] pt-2.5"
       >
         <Button
           variant="ghost"
           size="icon-sm"
           data-testid="detail-expand-btn"
-          aria-label="展开详情栏"
+          aria-label={t('tasks.detail.expandAria')}
           onClick={onExpand}
           className="text-[var(--text-muted)]"
         >
@@ -322,14 +338,14 @@ function DesktopDetailPane({
 
   return (
     <aside
-      aria-label="任务详情"
+      aria-label={t('tasks.detail.title')}
       style={{ width: `${width}px` }}
       className="relative flex h-full shrink-0 flex-col border-l border-[var(--border-subtle)] bg-[var(--bg-detail)]"
     >
       <div
         {...handleProps}
         data-testid="detail-resize-handle"
-        title="拖拽调整宽度，双击恢复默认"
+        title={t('tasks.detail.resizeTitle')}
         className={`absolute top-0 bottom-0 left-0 z-10 w-1.5 cursor-col-resize transition-colors duration-[var(--dur-instant)] hover:bg-[var(--accent-cobalt)]/40 ${
           isDragging ? 'bg-[var(--accent-cobalt)]/50' : ''
         }`}
@@ -365,6 +381,7 @@ function DesktopDetailPane({
 
 /** Renders task details either as a mobile bottom sheet or a resizable desktop right pane. */
 export function TaskDetailPanel({ asSheet = false }: { asSheet?: boolean | undefined }) {
+  const { t } = useI18n();
   const activeSection = useAppStore((s) => s.activeSection);
   const selectedTaskId = useAppStore((s) => s.selectedTaskId);
   const setSelectedTaskId = useAppStore((s) => s.setSelectedTaskId);
@@ -391,7 +408,7 @@ export function TaskDetailPanel({ asSheet = false }: { asSheet?: boolean | undef
         onOpenChange={(open) => {
           if (!open) setSelectedTaskId(null);
         }}
-        title={task?.title ?? '任务详情'}
+        title={task?.title ?? t('tasks.detail.title')}
         testId="task-detail-sheet"
       >
         {task ? (

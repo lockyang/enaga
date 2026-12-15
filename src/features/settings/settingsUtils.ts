@@ -1,7 +1,8 @@
+import { t, type ResolvedLocale } from '../../i18n';
 import type { SyncStatus } from '../../sync/syncTypes';
 
-export function formatSyncTimestamp(ts: number | null): string {
-  if (ts === null) return '从未同步';
+export function formatSyncTimestamp(ts: number | null, locale?: ResolvedLocale): string {
+  if (ts === null) return t('sync.neverSynced', undefined, locale);
   const date = new Date(ts);
   const yyyy = date.getFullYear();
   const mm = String(date.getMonth() + 1).padStart(2, '0');
@@ -21,22 +22,32 @@ export function formatConflictTimestamp(ts: number): string {
   return `${mm}-${dd} ${hh}:${min}`;
 }
 
-export function getSyncStatusLabel(status: SyncStatus, pendingCount: number): string {
+export function getSyncStatusLabel(
+  status: SyncStatus,
+  pendingCount: number,
+  locale?: ResolvedLocale,
+): string {
   switch (status) {
     case 'unauthenticated':
-      return '未连接';
+      return t('sync.status.unauthenticated', undefined, locale);
     case 'idle':
-      return pendingCount > 0 ? `待同步 ${pendingCount} 条` : '就绪';
+      return pendingCount > 0
+        ? t('sync.status.pending', { count: pendingCount }, locale)
+        : t('sync.status.ready', undefined, locale);
     case 'syncing':
-      return '同步中';
+      return t('sync.status.syncing', undefined, locale);
     case 'synced':
-      return pendingCount > 0 ? `待同步 ${pendingCount} 条` : '已同步';
+      return pendingCount > 0
+        ? t('sync.status.pending', { count: pendingCount }, locale)
+        : t('sync.status.synced', undefined, locale);
     case 'offline':
-      return pendingCount > 0 ? `离线待传 ${pendingCount} 条` : '离线模式';
+      return pendingCount > 0
+        ? t('sync.status.offlinePending', { count: pendingCount }, locale)
+        : t('sync.status.offline', undefined, locale);
     case 'auth_required':
-      return '需要重新授权';
+      return t('sync.status.authRequired', undefined, locale);
     case 'error':
-      return '同步异常';
+      return t('sync.status.error', undefined, locale);
   }
 }
 

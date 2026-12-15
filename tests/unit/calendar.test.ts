@@ -1,11 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { buildFieldClock } from '../../src/core/clock';
 import type { TaskEntity } from '../../src/core/types';
 import {
   DEFAULT_TIMED_DURATION_MINUTES,
   buildMonthMatrix,
   buildWeekDays,
+  formatCalendarHeaderTitle,
+  formatDayColumnHeader,
   formatMonthDayLabel,
+  getWeekdayHeaderLabels,
   isWeekendColumn,
   minutesToTime,
   partitionCalendarTasks,
@@ -13,6 +16,7 @@ import {
   snapMinutes15,
   timeToMinutes,
 } from '../../src/features/v2/calendar/calendarLogic';
+import { setRuntimeLocale } from '../../src/i18n';
 
 function makeTask(overrides: Partial<TaskEntity> = {}): TaskEntity {
   const ts = 1_700_000_000_000;
@@ -193,6 +197,10 @@ describe('calendarLogic', () => {
   });
 
   describe('month helpers', () => {
+    afterEach(() => {
+      setRuntimeLocale('en');
+    });
+
     it('identifies weekend columns for Monday and Sunday week starts', () => {
       expect([0, 1, 2, 3, 4, 5, 6].map((col) => isWeekendColumn(col, 1))).toEqual([
         false,
@@ -214,11 +222,35 @@ describe('calendarLogic', () => {
       ]);
     });
 
-    it('formats 1st-of-month labels for compact and desktop cells', () => {
+    it('formats 1st-of-month labels and calendar headers for default en and zh-CN', () => {
+      setRuntimeLocale('en');
+      expect(formatMonthDayLabel('2026-12-01', false)).toBe('Dec 1');
+      expect(formatMonthDayLabel('2026-12-01', true)).toBe('Dec');
+      expect(formatMonthDayLabel('2026-12-13', false)).toBe('13');
+      expect(formatMonthDayLabel('2026-12-13', true)).toBe('13');
+      expect(getWeekdayHeaderLabels(1)).toEqual(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+      expect(formatDayColumnHeader('2026-12-15')).toEqual({ weekdayLabel: 'Tue', dayNumber: '15' });
+      expect(formatCalendarHeaderTitle('2026-12-15', 'month', 1)).toBe('December 2026');
+
+      setRuntimeLocale('zh-CN');
       expect(formatMonthDayLabel('2026-12-01', false)).toBe('12月1日');
       expect(formatMonthDayLabel('2026-12-01', true)).toBe('12月');
       expect(formatMonthDayLabel('2026-12-13', false)).toBe('13');
       expect(formatMonthDayLabel('2026-12-13', true)).toBe('13');
+      expect(getWeekdayHeaderLabels(1)).toEqual([
+        '周一',
+        '周二',
+        '周三',
+        '周四',
+        '周五',
+        '周六',
+        '周日',
+      ]);
+      expect(formatDayColumnHeader('2026-12-15')).toEqual({
+        weekdayLabel: '周二',
+        dayNumber: '15',
+      });
+      expect(formatCalendarHeaderTitle('2026-12-15', 'month', 1)).toBe('2026年 12月');
     });
   });
 });

@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { Input } from '../../../components/ui/input';
 import type { HabitEntity, HabitLogEntity } from '../../../core/types';
 import { repos } from '../../../db/singleton';
+import { useI18n, type ResolvedLocale, type TranslationKey } from '../../../i18n';
 import { isImeComposing } from '../../../lib/ime';
 import { useAppStore } from '../../../state/appStore';
 import { syncController } from '../../../sync/syncRuntime';
@@ -14,22 +15,45 @@ import { resolvePaletteColor } from '../../../ui/palette';
 import { HabitIconGlyph } from './habitIcons';
 import { computeCompletionRate, computeHabitStreak } from './habitLogic';
 
-const WEEKDAY_SHORT = ['日', '一', '二', '三', '四', '五', '六'] as const;
+const WEEKDAY_SHORT_KEYS: readonly TranslationKey[] = [
+  'habits.weekday.sun',
+  'habits.weekday.mon',
+  'habits.weekday.tue',
+  'habits.weekday.wed',
+  'habits.weekday.thu',
+  'habits.weekday.fri',
+  'habits.weekday.sat',
+];
 
-function formatHabitFrequency(habit: HabitEntity): string {
-  if (habit.frequency === 'daily') return '每天';
-  if (habit.frequency === 'weekly_count') return `每周 ${habit.targetCountPerWeek} 次`;
+function formatHabitFrequency(
+  habit: HabitEntity,
+  t: (key: TranslationKey, params?: Record<string, string | number>) => string,
+  locale: ResolvedLocale,
+): string {
+  if (habit.frequency === 'daily') return t('habits.row.freqDaily');
+  if (habit.frequency === 'weekly_count') {
+    return t('habits.row.freqWeeklyCount', { count: habit.targetCountPerWeek });
+  }
   const labels = habit.targetDays
     .toSorted((a, b) => ((a + 6) % 7) - ((b + 6) % 7))
-    .map((d) => WEEKDAY_SHORT[d] ?? '')
+    .map((d) => {
+      const key = WEEKDAY_SHORT_KEYS[d];
+      return key ? t(key) : '';
+    })
     .filter(Boolean);
-  return labels.length > 0 ? `每周 ${labels.join('、')}` : '每周';
+  const sep = locale === 'zh-CN' ? '、' : ', ';
+  return labels.length > 0
+    ? t('habits.row.freqWeeklyDays', { days: labels.join(sep) })
+    : t('habits.row.freqWeekly');
 }
 
-function formatStreakUnit(habit: HabitEntity): string {
-  if (habit.frequency === 'weekly_count') return '周';
-  if (habit.frequency === 'weekly_days') return '次';
-  return '天';
+function formatStreakUnit(
+  habit: HabitEntity,
+  t: (key: TranslationKey, params?: Record<string, string | number>) => string,
+): string {
+  if (habit.frequency === 'weekly_count') return t('habits.row.unitWeek');
+  if (habit.frequency === 'weekly_days') return t('habits.row.unitTimes');
+  return t('habits.row.unitDay');
 }
 
 async function toggleHabitStatus(
@@ -77,6 +101,7 @@ function HabitDailyNoteEditor({
   readonly onSave: (note: string) => void;
   readonly onCancel: () => void;
 }) {
+  const { t } = useI18n();
   const [draft, setDraft] = useState(initialNote);
 
   return (
@@ -90,7 +115,7 @@ function HabitDailyNoteEditor({
       <Input
         type="text"
         autoFocus
-        aria-label="打卡备注"
+        aria-label={t('habits.note.ariaLabel')}
         enterKeyHint="done"
         data-testid={`habit-note-input-${habitId}`}
         value={draft}
@@ -98,7 +123,7 @@ function HabitDailyNoteEditor({
         onKeyDown={(e) => {
           if (e.key === 'Enter' && isImeComposing(e)) e.preventDefault();
         }}
-        placeholder="记录今日打卡心得或备注..."
+        placeholder={t('habits.note.placeholder')}
         maxLength={140}
         className="h-7 min-w-0 flex-1 rounded-[var(--radius-xs)] px-2.5 text-[12px]"
       />
@@ -107,14 +132,14 @@ function HabitDailyNoteEditor({
         data-testid={`habit-note-save-${habitId}`}
         className="h-7 rounded-[var(--radius-xs)] bg-[var(--accent-cobalt)] px-2.5 text-[11px] font-medium text-[var(--accent-on-primary)] hover:bg-[var(--accent-cobalt-hover)]"
       >
-        保存
+        {t('habits.note.save')}
       </button>
       <button
         type="button"
         onClick={onCancel}
         className="h-7 rounded-[var(--radius-xs)] px-2 text-[11px] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
       >
-        取消
+        {t('habits.note.cancel')}
       </button>
     </form>
   );
@@ -135,12 +160,17 @@ function HabitRowStatusSummary({
   readonly isSkipped: boolean;
   readonly onToggleDone: () => void;
 }) {
+  const { locale, t } = useI18n();
   return (
     <div className="flex min-w-0 flex-1 items-center gap-3">
       <m.button
         type="button"
         data-testid={`habit-checkin-${habit.id}`}
-        aria-label={isDone ? `取消今日「${habit.name}」打卡` : `完成今日「${habit.name}」打卡`}
+        aria-label={
+          isDone
+            ? t('habits.row.undoCheckin', { name: habit.name })
+            : t('habits.row.doCheckin', { name: habit.name })
+        }
         aria-pressed={isDone}
         initial={false}
         animate={{ scale: isDone ? [1, 0.8, 1.16, 1] : 1 }}
@@ -200,12 +230,12 @@ function HabitRowStatusSummary({
           </span>
           {isSkipped && (
             <span className="rounded-[var(--radius-xs)] bg-[var(--bg-input)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-muted)]">
-              已跳过
+              {t('habits.row.skipped')}
             </span>
           )}
         </div>
         <div className="flex items-center gap-2 text-[11px] text-[var(--text-muted)]">
-          <span>{formatHabitFrequency(habit)}</span>
+          <span>{formatHabitFrequency(habit, t, locale)}</span>
           {todayLog?.note ? (
             <span className="truncate text-[var(--text-secondary)]">· {todayLog.note}</span>
           ) : null}
@@ -234,6 +264,7 @@ function HabitRowActions({
   readonly onToggleNote: () => void;
   readonly onEdit: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <div className="flex shrink-0 items-center gap-2">
       <div className="flex items-center gap-2 text-right">
@@ -241,7 +272,7 @@ function HabitRowActions({
           data-testid={`habit-streak-${habit.id}`}
           className="tabular-readout rounded-[var(--radius-xs)] bg-[var(--accent-subtle)] px-2 py-0.5 text-[12px] font-semibold text-[var(--accent-cobalt)]"
         >
-          <RollingNumber value={streak} suffix={formatStreakUnit(habit)} />
+          <RollingNumber value={streak} suffix={formatStreakUnit(habit, t)} />
         </span>
         <span className="tabular-readout hidden text-[11px] text-[var(--text-secondary)] sm:inline">
           <RollingNumber value={rate} suffix="%" />
@@ -251,8 +282,8 @@ function HabitRowActions({
       <button
         type="button"
         data-testid={`habit-skip-${habit.id}`}
-        aria-label={isSkipped ? '取消跳过' : '跳过今日'}
-        title={isSkipped ? '取消跳过' : '跳过今日'}
+        aria-label={isSkipped ? t('habits.row.undoSkip') : t('habits.row.skipToday')}
+        title={isSkipped ? t('habits.row.undoSkip') : t('habits.row.skipToday')}
         aria-pressed={isSkipped}
         onClick={onToggleSkip}
         className={`inline-flex h-7 w-7 items-center justify-center rounded-[var(--radius-xs)] transition-[background-color,color,transform] duration-[var(--dur-instant)] active:scale-90 ${
@@ -267,8 +298,8 @@ function HabitRowActions({
       <button
         type="button"
         data-testid={`habit-note-btn-${habit.id}`}
-        aria-label="每日备注"
-        title="每日备注"
+        aria-label={t('habits.row.dailyNote')}
+        title={t('habits.row.dailyNote')}
         onClick={onToggleNote}
         className={`inline-flex h-7 w-7 items-center justify-center rounded-[var(--radius-xs)] transition-[background-color,color,transform] duration-[var(--dur-instant)] active:scale-90 ${
           hasNote
@@ -282,8 +313,8 @@ function HabitRowActions({
       <button
         type="button"
         data-testid={`habit-edit-${habit.id}`}
-        aria-label={`编辑习惯「${habit.name}」`}
-        title="编辑习惯"
+        aria-label={t('habits.row.editHabitAria', { name: habit.name })}
+        title={t('habits.row.editHabit')}
         onClick={onEdit}
         className="inline-flex h-7 w-7 items-center justify-center rounded-[var(--radius-xs)] text-[var(--text-muted)] transition-[background-color,color,transform] duration-[var(--dur-instant)] hover:bg-[var(--bg-input)] hover:text-[var(--text-primary)] active:scale-90"
       >

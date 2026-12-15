@@ -9,6 +9,7 @@ import { Separator } from '../../components/ui/separator';
 import { formatLunarShort, solarToLunar } from '../../core/lunar';
 import { DEFAULT_SETTINGS_ID } from '../../core/types';
 import { db } from '../../db/singleton';
+import { useI18n } from '../../i18n';
 import { VernierScrubber } from '../../ui/primitives/VernierScrubber';
 import { LunarDatePicker } from './LunarDatePicker';
 import { addDaysIso, applyVernierOffset, formatRelativeDue } from './taskDateUtils';
@@ -43,12 +44,13 @@ function DueDatePresets({
   onSelectDate: (date: string) => void;
   onClear: () => void;
 }) {
+  const { t } = useI18n();
   const tomorrowIso = addDaysIso(todayIso, 1);
   const nextMondayIso = getNextMondayIso(todayIso);
   const presets = [
-    { label: '今天', iso: todayIso },
-    { label: '明天', iso: tomorrowIso },
-    { label: '下周一', iso: nextMondayIso },
+    { label: t('due.today'), iso: todayIso },
+    { label: t('due.tomorrow'), iso: tomorrowIso },
+    { label: t('due.nextMonday'), iso: nextMondayIso },
   ] as const;
 
   return (
@@ -77,7 +79,7 @@ function DueDatePresets({
         onClick={onClear}
         className="h-7 bg-[var(--bg-hover)] px-1.5 text-[11px] text-[var(--status-danger)] hover:text-[var(--status-danger)]"
       >
-        清除
+        {t('due.clear')}
       </Button>
     </div>
   );
@@ -90,10 +92,11 @@ function DueCalendarSwitcher({
   mode: 'SOLAR' | 'LUNAR';
   onChange: (mode: 'SOLAR' | 'LUNAR') => void;
 }) {
+  const { t } = useI18n();
   return (
     <div
       role="group"
-      aria-label="日历类型"
+      aria-label={t('due.calendarTypeAria')}
       className="grid grid-cols-2 gap-1 rounded-[var(--radius-sm)] bg-[var(--bg-hover)] p-0.5"
     >
       <Button
@@ -108,7 +111,7 @@ function DueCalendarSwitcher({
             : 'text-[var(--text-secondary)]'
         }`}
       >
-        公历
+        {t('due.solar')}
       </Button>
       <Button
         variant="ghost"
@@ -122,7 +125,7 @@ function DueCalendarSwitcher({
             : 'text-[var(--text-secondary)]'
         }`}
       >
-        农历
+        {t('due.lunar')}
       </Button>
     </div>
   );
@@ -135,12 +138,15 @@ function DueTimeRow({
   dueTime: string | null;
   onChangeTime: (nextTime: string | null) => void;
 }) {
+  const { t } = useI18n();
   return (
     <label className="flex items-center justify-between gap-2">
-      <span className="shrink-0 text-[11px] font-medium text-[var(--text-muted)]">时间</span>
+      <span className="shrink-0 text-[11px] font-medium text-[var(--text-muted)]">
+        {t('due.timeLabel')}
+      </span>
       <Input
         type="time"
-        aria-label="截止时间"
+        aria-label={t('due.timeAria')}
         data-testid="due-time-input"
         value={dueTime ?? ''}
         onChange={(e) => onChangeTime(e.target.value || null)}
@@ -159,6 +165,7 @@ function DueDatePopoverBody({
   onChange: (next: DueDateValue) => void;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   const todayIso = useTodayIso();
   const [offsetMin, setOffsetMin] = useState(0);
   const [baseSnapshot, setBaseSnapshot] = useState<DueDateValue>(value);
@@ -209,7 +216,7 @@ function DueDatePopoverBody({
           data-testid="due-lunar-equivalent"
           className="text-center text-[11px] text-[var(--text-muted)]"
         >
-          农历{formatLunarShort(lunarEquivalent)}
+          {t('due.lunarEquivalent', { date: formatLunarShort(lunarEquivalent) })}
         </p>
       )}
 
@@ -227,7 +234,7 @@ function DueDatePopoverBody({
       <Separator />
 
       <VernierScrubber
-        label="游标顺延 / 微调"
+        label={t('due.vernierLabel')}
         value={offsetMin}
         min={-60}
         max={240}
@@ -249,9 +256,10 @@ function DueDatePopoverBody({
 }
 
 export function DueDatePopover({ value, onChange }: DueDatePopoverProps) {
+  const { locale, t } = useI18n();
   const [open, setOpen] = useState(false);
   const todayIso = useTodayIso();
-  const display = formatRelativeDue(value.dueDate, value.dueTime, todayIso);
+  const display = formatRelativeDue(value.dueDate, value.dueTime, todayIso, locale);
 
   const toneClass =
     display.tone === 'overdue'
@@ -270,7 +278,7 @@ export function DueDatePopover({ value, onChange }: DueDatePopoverProps) {
           className={`tabular-readout h-7 gap-1.5 px-2 text-[12px] ${toneClass}`}
         >
           {value.dueTime ? <Clock className="h-3.5 w-3.5" /> : <Calendar className="h-3.5 w-3.5" />}
-          <span>{display.text || '设置日期'}</span>
+          <span>{display.text || t('due.setDate')}</span>
         </Button>
       </PopoverTrigger>
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { getLunarCalendarCellLabel } from '../../../core/lunar';
+import { useI18n } from '../../../i18n';
 import { ScrollShadowContainer } from '../../../ui/primitives/ScrollShadowContainer';
 import {
   HOUR_HEIGHT_PX,
@@ -38,7 +39,8 @@ function DayTimelineHeader({
   allDayCount: number;
   timedCount: number;
 }) {
-  const { weekdayLabel, dayNumber } = formatDayColumnHeader(anchorIso);
+  const { locale, t } = useI18n();
+  const { weekdayLabel, dayNumber } = formatDayColumnHeader(anchorIso, locale);
   const lunarLabel = showLunar ? getLunarCalendarCellLabel(anchorIso) : null;
   const hasLunarTag =
     lunarLabel !== null && (lunarLabel.kind === 'festival' || lunarLabel.kind === 'term');
@@ -71,13 +73,13 @@ function DayTimelineHeader({
         )}
         {isToday && (
           <span className="rounded-[var(--radius-xs)] bg-[var(--accent-subtle)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--accent-cobalt)]">
-            今天
+            {t('calendar.day.today')}
           </span>
         )}
       </div>
 
       <span className="tabular-readout shrink-0 text-[11px] text-[var(--text-muted)]">
-        全天 {allDayCount} · 时段 {timedCount}
+        {t('calendar.day.summary', { allDay: allDayCount, timed: timedCount })}
       </span>
     </div>
   );
@@ -93,6 +95,7 @@ export function DayTimeline({
   onSelectTask,
   onCommitDuration,
 }: DayTimelineProps) {
+  const { t } = useI18n();
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const allDayTasks = partitioned.allDayByDate[anchorIso] ?? [];
   const timedItems = partitioned.timedByDate[anchorIso] ?? [];
@@ -116,7 +119,7 @@ export function DayTimeline({
 
       <div className="flex shrink-0 border-b border-[var(--border-default)] bg-[var(--bg-canvas)]">
         <div className="flex w-12 shrink-0 items-center justify-end border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] pr-2 text-[10px] font-medium text-[var(--text-muted)] sm:w-14 sm:pr-2.5">
-          全天
+          {t('calendar.timeline.allDay')}
         </div>
         <div className="flex-1">
           <TimelineAllDayCell

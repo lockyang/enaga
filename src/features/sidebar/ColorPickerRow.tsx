@@ -1,8 +1,9 @@
 import { Check } from 'lucide-react';
 import { AnimatePresence, m } from 'motion/react';
+import { useI18n } from '../../i18n';
 import { useAppStore } from '../../state/appStore';
 import { SPRING_BOUNCE, SPRING_TACTILE } from '../../ui/motion/presets';
-import { PRESET_COLORS, resolvePaletteColor } from '../../ui/palette';
+import { getPresetColorLabel, PRESET_COLORS, resolvePaletteColor } from '../../ui/palette';
 
 interface ColorPickerRowProps {
   readonly value: string;
@@ -10,14 +11,16 @@ interface ColorPickerRowProps {
 }
 
 export function ColorPickerRow({ value, onChange }: ColorPickerRowProps) {
+  const { locale, t } = useI18n();
   const resolvedTheme = useAppStore((state) => state.resolvedTheme);
   const selectedResolved = resolvePaletteColor(value, resolvedTheme).toLowerCase();
 
   return (
-    <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="选择颜色">
+    <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t('sidebar.pickColorAria')}>
       {PRESET_COLORS.map((preset) => {
         const swatchColor = resolvePaletteColor(preset.id, resolvedTheme);
         const isSelected = swatchColor.toLowerCase() === selectedResolved;
+        const label = getPresetColorLabel(preset, locale);
 
         return (
           <m.button
@@ -25,8 +28,8 @@ export function ColorPickerRow({ value, onChange }: ColorPickerRowProps) {
             type="button"
             role="radio"
             aria-checked={isSelected}
-            aria-label={preset.label}
-            title={preset.label}
+            aria-label={label}
+            title={label}
             whileHover={{ scale: 1.15 }}
             whileTap={{ scale: 0.9 }}
             transition={SPRING_TACTILE}

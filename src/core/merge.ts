@@ -73,6 +73,7 @@ export const TAG_SYNC_FIELDS: readonly TagSyncField[] = ['name', 'color', 'sortO
 
 export const SETTINGS_SYNC_FIELDS: readonly UserSettingsSyncField[] = [
   'theme',
+  'language',
   'weekStart',
   'defaultListId',
   'showOverdueInToday',

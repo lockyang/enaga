@@ -11,6 +11,7 @@ import {
 import { Input } from '../../../components/ui/input';
 import type { HabitEntity } from '../../../core/types';
 import { repos } from '../../../db/singleton';
+import { t as translate, useI18n } from '../../../i18n';
 import { useAppStore } from '../../../state/appStore';
 import { syncController } from '../../../sync/syncRuntime';
 import { DEFAULT_PRESET_COLOR, resolvePaletteColor } from '../../../ui/palette';
@@ -41,6 +42,7 @@ function HabitDialogActions({
   readonly onToggleArchive: () => void;
   readonly onDelete: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <div className="mt-1 flex items-center justify-between border-t border-[var(--border-subtle)] pt-3">
       {habit ? (
@@ -57,12 +59,12 @@ function HabitDialogActions({
             {habit.archived ? (
               <>
                 <ArchiveRestore className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>取消归档</span>
+                <span>{t('habits.dialog.unarchive')}</span>
               </>
             ) : (
               <>
                 <Archive className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>归档</span>
+                <span>{t('habits.dialog.archive')}</span>
               </>
             )}
           </Button>
@@ -76,7 +78,7 @@ function HabitDialogActions({
             className="h-8 gap-1.5 text-[12px] text-[var(--status-danger)] hover:bg-[var(--priority-high-bg)] hover:text-[var(--status-danger)]"
           >
             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>删除</span>
+            <span>{t('habits.dialog.delete')}</span>
           </Button>
         </div>
       ) : (
@@ -86,7 +88,7 @@ function HabitDialogActions({
       <div className="flex items-center gap-2">
         <DialogClose asChild>
           <Button type="button" variant="ghost" className="text-[13px]">
-            取消
+            {t('habits.dialog.cancel')}
           </Button>
         </DialogClose>
         <Button
@@ -95,7 +97,7 @@ function HabitDialogActions({
           disabled={!canSubmit}
           className="px-3.5 text-[13px]"
         >
-          {habit ? '保存' : '创建'}
+          {habit ? t('habits.dialog.save') : t('habits.dialog.create')}
         </Button>
       </div>
     </div>
@@ -129,12 +131,13 @@ function HabitDialogFields({
   readonly onToggleDay: (day: number) => void;
   readonly onTargetCountChange: (count: number) => void;
 }) {
+  const { t } = useI18n();
   const resolvedTheme = useAppStore((s) => s.resolvedTheme);
 
   return (
     <>
       <label className="flex flex-col gap-1.5 text-[12px] font-medium text-[var(--text-secondary)]">
-        <span>习惯名称</span>
+        <span>{t('habits.dialog.nameLabel')}</span>
         <Input
           type="text"
           autoFocus
@@ -142,13 +145,15 @@ function HabitDialogFields({
           maxLength={60}
           value={name}
           onChange={(e) => onNameChange(e.target.value)}
-          placeholder="例如：晨间阅读、每日饮水"
+          placeholder={t('habits.dialog.namePlaceholder')}
           className="h-9 text-[14px]"
         />
       </label>
 
       <div className="flex flex-col gap-1.5">
-        <span className="text-[12px] font-medium text-[var(--text-secondary)]">图标</span>
+        <span className="text-[12px] font-medium text-[var(--text-secondary)]">
+          {t('habits.dialog.iconLabel')}
+        </span>
         <HabitIconPicker
           value={icon}
           accentColor={resolvePaletteColor(color, resolvedTheme)}
@@ -157,12 +162,16 @@ function HabitDialogFields({
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <span className="text-[12px] font-medium text-[var(--text-secondary)]">标识色</span>
+        <span className="text-[12px] font-medium text-[var(--text-secondary)]">
+          {t('habits.dialog.colorLabel')}
+        </span>
         <HabitColorPicker value={color} onChange={onColorChange} />
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <span className="text-[12px] font-medium text-[var(--text-secondary)]">打卡频率</span>
+        <span className="text-[12px] font-medium text-[var(--text-secondary)]">
+          {t('habits.dialog.frequencyLabel')}
+        </span>
         <HabitFrequencyEditor
           frequency={frequency}
           targetDays={targetDays}
@@ -184,7 +193,9 @@ async function archiveHabitToggle(
   await repos.updateHabit(habit.id, { archived: nextArchived });
   syncController.notifyLocalChange();
   showToast({
-    message: nextArchived ? `已归档习惯「${habit.name}」` : `已恢复习惯「${habit.name}」`,
+    message: nextArchived
+      ? translate('habits.toast.archived', { name: habit.name })
+      : translate('habits.toast.unarchived', { name: habit.name }),
   });
 }
 
@@ -194,7 +205,7 @@ async function softDeleteHabitEntity(
 ): Promise<void> {
   await repos.softDeleteHabit(habit.id);
   syncController.notifyLocalChange();
-  showToast({ message: `已删除习惯「${habit.name}」` });
+  showToast({ message: translate('habits.toast.deleted', { name: habit.name }) });
 }
 
 function HabitDialogForm({
@@ -291,11 +302,14 @@ function HabitDialogForm({
 }
 
 export function HabitDialog({ open, onOpenChange, habit, existingHabits }: HabitDialogProps) {
+  const { t } = useI18n();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent aria-describedby={undefined} className="max-w-md">
         <DialogHeader className="mb-4">
-          <DialogTitle className="text-[16px]">{habit ? '编辑习惯' : '新建习惯'}</DialogTitle>
+          <DialogTitle className="text-[16px]">
+            {habit ? t('habits.dialog.editTitle') : t('habits.dialog.newTitle')}
+          </DialogTitle>
         </DialogHeader>
 
         {open ? (

@@ -16,6 +16,7 @@ import { AnimatePresence, m } from 'motion/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { DEFAULT_SETTINGS_ID, type TaskEntity } from '../../../core/types';
 import { db, repos } from '../../../db/singleton';
+import { useI18n } from '../../../i18n';
 import { useAppStore } from '../../../state/appStore';
 import { syncController } from '../../../sync/syncRuntime';
 import { EASE_ENTER, SPRING_DRAWER } from '../../../ui/motion/presets';
@@ -303,6 +304,7 @@ export function CalendarView({
   showSidebarToggle = false,
   onToggleSidebar,
 }: CalendarViewProps) {
+  const { locale } = useI18n();
   const vm = useCalendarViewModel(isMobile);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -315,7 +317,7 @@ export function CalendarView({
       className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[var(--bg-canvas)]"
     >
       <CalendarHeader
-        title={formatCalendarHeaderTitle(vm.anchorIso, vm.mode, vm.weekStart)}
+        title={formatCalendarHeaderTitle(vm.anchorIso, vm.mode, vm.weekStart, locale)}
         mode={vm.mode}
         drawerOpen={vm.drawerOpen}
         isMobile={isMobile}

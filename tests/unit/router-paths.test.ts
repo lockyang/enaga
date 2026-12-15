@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { setRuntimeLocale } from '../../src/i18n';
 import {
   ROUTES,
   getRouteDocumentTitle,
@@ -12,6 +13,9 @@ import {
 } from '../../src/router/paths';
 
 describe('H5 router paths', () => {
+  afterEach(() => {
+    setRuntimeLocale('en');
+  });
   it('builds canonical H5 paths without hash fragments', () => {
     expect(smartViewPath('today')).toBe('/tasks/today');
     expect(smartViewPath('inbox')).toBe('/tasks/inbox');
@@ -58,9 +62,17 @@ describe('H5 router paths', () => {
     expect(isTaskModulePath('/habits')).toBe(false);
   });
 
-  it('produces readable document titles for routes', () => {
+  it('produces readable document titles for routes in both en and zh-CN', () => {
+    setRuntimeLocale('en');
+    expect(getRouteDocumentTitle(parseAppRoute('/tasks/today'))).toBe('Today · Enaga');
+    expect(getRouteDocumentTitle(parseAppRoute('/pomodoro'))).toBe('Pomodoro · Enaga');
+    expect(getRouteDocumentTitle(parseAppRoute('/lists/work'))).toBe('List · Enaga');
+    expect(getRouteDocumentTitle(parseAppRoute('/tags/focus'))).toBe('Tag · Enaga');
+
+    setRuntimeLocale('zh-CN');
     expect(getRouteDocumentTitle(parseAppRoute('/tasks/today'))).toBe('今天 · Enaga');
     expect(getRouteDocumentTitle(parseAppRoute('/pomodoro'))).toBe('番茄专注 · Enaga');
     expect(getRouteDocumentTitle(parseAppRoute('/lists/work'))).toBe('清单 · Enaga');
+    expect(getRouteDocumentTitle(parseAppRoute('/tags/focus'))).toBe('标签 · Enaga');
   });
 });

@@ -1,3 +1,5 @@
+import { t, type ResolvedLocale, type TranslationKey } from '../i18n';
+
 export interface PresetColor {
   readonly id: string;
   readonly name: string;
@@ -43,6 +45,24 @@ function detectDocumentTheme(): 'light' | 'dark' {
 
 export function getPresetColor(color: string | null | undefined): PresetColor {
   return findPresetColor(color) ?? DEFAULT_PRESET_COLOR;
+}
+
+const PALETTE_LABEL_KEYS: Record<string, TranslationKey> = {
+  cobalt: 'palette.cobalt',
+  ice: 'palette.ice',
+  teal: 'palette.teal',
+  emerald: 'palette.emerald',
+  indigo: 'palette.indigo',
+  amber: 'palette.amber',
+  coral: 'palette.coral',
+  plum: 'palette.plum',
+  graphite: 'palette.graphite',
+  slate: 'palette.slate',
+};
+
+export function getPresetColorLabel(preset: PresetColor, locale?: ResolvedLocale): string {
+  const key = PALETTE_LABEL_KEYS[preset.id];
+  return key ? t(key, undefined, locale) : preset.name;
 }
 
 export function resolvePaletteColor(

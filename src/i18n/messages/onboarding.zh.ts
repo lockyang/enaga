@@ -1,0 +1,182 @@
+import type { onboardingEn } from './onboarding.en';
+
+export const onboardingZh: Record<keyof typeof onboardingEn, string> = {
+  'onboarding.tip.learnMore': '了解更多',
+  'onboarding.tip.dismissAria': '关闭提示',
+  'onboarding.tip.calendar':
+    '可将「未排期」抽屉里的任务拖入日期或时间轴排期，拖动日程边缘可调整时长。',
+  'onboarding.tip.eisenhower':
+    '按「重要度 × 紧急度」自动归类，将任务跨象限拖拽即可同步更新优先级与截止日期。',
+  'onboarding.tip.pomodoro':
+    '支持关联具体任务并开启环境白噪音；切换后台或刷新后会自动按时间戳校准倒计时。',
+  'onboarding.tip.habits':
+    '每日打卡后会自动累积连续天数（Streak），下方热力图直观呈现月度与年度坚持记录。',
+
+  'onboarding.syntax.triggerAria': '智能输入语法提示',
+  'onboarding.syntax.triggerTitle': '智能输入语法提示',
+  'onboarding.syntax.popoverTitle': '智能输入语法速查（点击试用）',
+  'onboarding.syntax.itemTooltip': '{hint} · 示例：{example}',
+  'onboarding.syntax.openFullGuide': '查看完整智能输入与剪贴板技巧 →',
+
+  'onboarding.empty.trashTitle': '垃圾桶为空',
+  'onboarding.empty.trashSubtitle': '删除的任务会在此保留 30 天，随时可恢复',
+  'onboarding.empty.completedTitle': '暂无已完成任务',
+  'onboarding.empty.completedSubtitle': '完成任务后会按日期归档展示，也可加载年度历史',
+  'onboarding.empty.next7Title': '未来 7 天暂无待办',
+  'onboarding.empty.next7SubtitleMobile': '点击右下角 + 安排新的日程',
+  'onboarding.empty.next7SubtitleDesktop': '在上方输入「下周一 开会」即可排入日程',
+  'onboarding.empty.defaultTitle': '暂无任务',
+  'onboarding.empty.defaultSubtitleMobile': '点击右下角 + 快速添加，按 ? 或在侧栏打开使用指南',
+  'onboarding.empty.defaultSubtitleDesktop':
+    '输入标题按回车创建 · 按 N 快速输入 · 按 ? 查看快捷键与指南',
+
+  'onboarding.welcome.title': '欢迎使用 · 点选示例立即体验智能解析',
+  'onboarding.welcome.subtitleMobile': '点下方示例会自动填入快速添加面板，确认后即可创建任务。',
+  'onboarding.welcome.subtitleDesktop':
+    '点下方示例会自动填入上方输入框，实时预览标签拆解，按回车即可创建。',
+  'onboarding.welcome.dismissAria': '不再提示入门引导',
+  'onboarding.welcome.openGuide': '打开完整指南',
+  'onboarding.welcome.connectSync': '连接 Google Drive 同步',
+  'onboarding.welcome.dismissLabel': '不再提示',
+
+  'onboarding.quickTry.basic.label': '自然语言拆解',
+  'onboarding.quickTry.basic.description': '日期 + 时间 + 标签 + 优先级',
+  'onboarding.quickTry.basic.input': '明天 15:00 提交周报 #工作 !高',
+  'onboarding.quickTry.repeat.label': '重复周期任务',
+  'onboarding.quickTry.repeat.description': '每周固定日期自动续期',
+  'onboarding.quickTry.repeat.input': '每周五 17:00 整理本周待办 #复盘',
+  'onboarding.quickTry.batch.label': '批量日程拆条',
+  'onboarding.quickTry.batch.description': '一行排入多天时段（+pm 指定下午）',
+  'onboarding.quickTry.batch.input': '钢琴课 周一 3. 周二 6.30 +pm',
+  'onboarding.quickTry.en.label': '英文混合语法',
+  'onboarding.quickTry.en.description': '支持英文日期与清单归类',
+  'onboarding.quickTry.en.input': 'Buy milk tomorrow 3pm #errands !2 ~Home',
+
+  'onboarding.syntaxGroup.dates.title': '日期与相对时间',
+  'onboarding.syntaxGroup.dates.item1.token': '今天 / 明天 / 后天',
+  'onboarding.syntaxGroup.dates.item1.hint': '相对日期',
+  'onboarding.syntaxGroup.dates.item1.example': '明天 整理桌面',
+  'onboarding.syntaxGroup.dates.item2.token': '下周一 / 周五 / 月底',
+  'onboarding.syntaxGroup.dates.item2.hint': '星期或月末',
+  'onboarding.syntaxGroup.dates.item2.example': '下周一 项目评审',
+  'onboarding.syntaxGroup.dates.item3.token': 'tomorrow / next fri / in 3 days',
+  'onboarding.syntaxGroup.dates.item3.hint': '英文日期',
+  'onboarding.syntaxGroup.dates.item3.example': 'in 3 days Submit report',
+
+  'onboarding.syntaxGroup.times.title': '时刻与批量日程',
+  'onboarding.syntaxGroup.times.item1.token': '15:00 / 下午3点半 / 3pm',
+  'onboarding.syntaxGroup.times.item1.hint': '具体时间',
+  'onboarding.syntaxGroup.times.item1.example': '今天 下午3点半 喝咖啡',
+  'onboarding.syntaxGroup.times.item2.token': '周一 3. 周二 6.30',
+  'onboarding.syntaxGroup.times.item2.hint': '一次拆分多天任务',
+  'onboarding.syntaxGroup.times.item2.example': '游泳 周一 3. 周四 6.30',
+  'onboarding.syntaxGroup.times.item3.token': '+pm / +am',
+  'onboarding.syntaxGroup.times.item3.hint': '强制指定上/下午',
+  'onboarding.syntaxGroup.times.item3.example': '私教课 周三 5. +pm',
+
+  'onboarding.syntaxGroup.meta.title': '优先级 · 标签 · 清单 · 重复',
+  'onboarding.syntaxGroup.meta.item1.token': '!高 / !中 / !低 / !1..3',
+  'onboarding.syntaxGroup.meta.item1.hint': '设置优先级',
+  'onboarding.syntaxGroup.meta.item1.example': '今天 处理报销 !高',
+  'onboarding.syntaxGroup.meta.item2.token': '#标签名',
+  'onboarding.syntaxGroup.meta.item2.hint': '绑定或新建标签',
+  'onboarding.syntaxGroup.meta.item2.example': '买牛奶 #生活',
+  'onboarding.syntaxGroup.meta.item3.token': '~清单名',
+  'onboarding.syntaxGroup.meta.item3.hint': '归入指定清单',
+  'onboarding.syntaxGroup.meta.item3.example': '准备PPT ~工作',
+  'onboarding.syntaxGroup.meta.item4.token': '每天 / 每周五 / every week',
+  'onboarding.syntaxGroup.meta.item4.hint': '设置重复规则',
+  'onboarding.syntaxGroup.meta.item4.example': '每天 08:30 吃维生素',
+  'onboarding.syntaxGroup.meta.item5.token': '每年农历八月十五 / 农历腊月廿九',
+  'onboarding.syntaxGroup.meta.item5.hint': '农历日期与重复',
+  'onboarding.syntaxGroup.meta.item5.example': '每年农历八月十五 家庭聚餐',
+
+  'guide.tab.quickstart': '快速上手',
+  'guide.tab.smartInput': '智能输入',
+  'guide.tab.shortcuts': '快捷键与手势',
+  'guide.tab.syncPwa': '同步与安装',
+
+  'guide.modal.tabsAria': '指南分类',
+  'guide.modal.title': '使用指南与快捷键',
+  'guide.modal.closeAria': '关闭使用指南',
+  'guide.modal.resetTips': '重置引导提示',
+  'guide.modal.done': '知道了',
+
+  'guide.quickstart.workflowTitle': '三步上手核心工作流',
+  'guide.quickstart.step1Label': '快速记录：',
+  'guide.quickstart.step1Text':
+    '输入任务时直接写上时间、标签与优先级，点击实时解析标签可取消某项识别。',
+  'guide.quickstart.step2Label': '整理与拆解：',
+  'guide.quickstart.step2Text':
+    '选中任务可在右侧/底部面板添加子任务、Markdown 备注、重复规则与提醒。',
+  'guide.quickstart.step3Label': '离线优先 + 云同步：',
+  'guide.quickstart.step3Text':
+    '所有修改 5ms 内落盘本地 IndexedDB，连接 Google Drive 后在多端间自动合并同步。',
+  'guide.quickstart.examplesHeading': '点击下方示例填入快速添加栏',
+  'guide.quickstart.v2Heading': '四大扩展效率视图',
+  'guide.quickstart.v2.calendar.title': '日历视图',
+  'guide.quickstart.v2.calendar.desc': '月/周/日时间轴，拖入未排期任务与缩放时长',
+  'guide.quickstart.v2.eisenhower.title': '四象限',
+  'guide.quickstart.v2.eisenhower.desc': '重要 × 紧急自动归类，跨象限拖拽改属性',
+  'guide.quickstart.v2.pomodoro.title': '番茄专注',
+  'guide.quickstart.v2.pomodoro.desc': '25/5 倒计时与正计时、环境白噪音与统计',
+  'guide.quickstart.v2.habits.title': '习惯打卡',
+  'guide.quickstart.v2.habits.desc': '每日一键打卡、连续天数（Streak）与热力图',
+
+  'guide.smartInput.tryExample': '试用：{example}',
+  'guide.smartInput.clipboardTitle': '剪贴板智能日程识别 & 下午阈值',
+  'guide.smartInput.clipboardDesc':
+    '复制聊天里的日程文本（如「周五下午3点开会」或「周一 3. 周二 6.30」）回到应用，或点击输入框旁的剪贴板图标即可自动拆条；可在设置中调整纯数字时间（如 3 点）的自动归午阈值。',
+  'guide.smartInput.openAppearanceSettings': '前往外观与输入设置',
+
+  'guide.shortcuts.desktopTitle': '桌面端快捷键',
+  'guide.shortcuts.mobileTitle': '移动端 / iOS 单手手势',
+  'guide.shortcuts.focusQuickAdd.action': '聚焦快速添加输入框',
+  'guide.shortcuts.focusQuickAdd.scope': '全局（非输入态）',
+  'guide.shortcuts.openSearch.action': '打开全局快速搜索',
+  'guide.shortcuts.openSearch.scope': '全局',
+  'guide.shortcuts.navigateList.action': '上下切换选中任务',
+  'guide.shortcuts.navigateList.scope': '任务列表',
+  'guide.shortcuts.toggleComplete.action': '完成或取消完成选中任务',
+  'guide.shortcuts.toggleComplete.scope': '选中任务',
+  'guide.shortcuts.setPriority.action': '设为高 / 中 / 低 / 无优先级',
+  'guide.shortcuts.setPriority.scope': '选中任务',
+  'guide.shortcuts.reschedule.action': '快速改期到今天 / 明天',
+  'guide.shortcuts.reschedule.scope': '选中任务',
+  'guide.shortcuts.moveToTrash.action': '将选中任务移入垃圾桶',
+  'guide.shortcuts.moveToTrash.scope': '选中任务',
+  'guide.shortcuts.openSettings.action': '打开设置与同步中心',
+  'guide.shortcuts.openSettings.scope': '全局',
+  'guide.shortcuts.openGuide.action': '打开使用指南与快捷键',
+  'guide.shortcuts.openGuide.scope': '全局（非输入态）',
+  'guide.shortcuts.closeOverlay.action': '关闭浮层或取消当前选中',
+  'guide.shortcuts.closeOverlay.scope': '全局',
+
+  'guide.gestures.fab.title': '右下角悬浮按钮（+）与剪贴板按钮',
+  'guide.gestures.fab.detail':
+    '点击 + 呼出贴合软键盘的快速添加面板；上方剪贴板按钮可一键识别复制的聊天日程。',
+  'guide.gestures.swipe.title': '左滑任务行（>24px 边缘防误触）',
+  'guide.gestures.swipe.detail':
+    '从列表行中间向左轻滑可快捷改期到今天/明天或删除；靠近屏幕左右边缘保留系统返回手势。',
+  'guide.gestures.pullSync.title': '列表下拉触发云同步',
+  'guide.gestures.pullSync.detail': '在任务列表顶部向下拉动可立即触发 Google Drive 双向同步。',
+  'guide.gestures.drawer.title': '左上角菜单 / 左侧导航抽屉',
+  'guide.gestures.drawer.detail':
+    '收起与展开智能清单、自定义文件夹、标签，底部可直接切换主题、打开指南或设置。',
+
+  'guide.syncPwa.driveTitle': 'Google Drive 个人云主存储',
+  'guide.syncPwa.driveDesc':
+    '数据 100% 存储在你自己的 Google Drive 专属文件夹（Enaga/），仅申请最小权限（drive.file），支持字段级冲突合并、近 7 天滚动快照与备注冲突恢复箱。',
+  'guide.syncPwa.openSyncBtn': '前往配置 Google Drive',
+  'guide.syncPwa.pushTitle': '提醒与 Web Push 通知',
+  'guide.syncPwa.pushDesc':
+    '支持单任务相对提醒（提前 0 / 5 / 15 / 60 分钟）、全局默认提醒与勿扰时段；配合已安装的 PWA 可接收离线/后台到期推送。',
+  'guide.syncPwa.openPushBtn': '前往配置推送提醒',
+  'guide.syncPwa.pwaTitle': '安装为独立桌面 / iOS 应用（PWA）',
+  'guide.syncPwa.macosTitle': 'macOS 桌面端',
+  'guide.syncPwa.macosDesc':
+    '在 Chrome / Edge 点击地址栏右侧「安装」图标，或在 Safari 选择「文件 → 添加到程序坞」，即可作为独立窗口离线运行。',
+  'guide.syncPwa.iosTitle': 'iPhone / iPad（Safari）',
+  'guide.syncPwa.iosDesc':
+    '使用 Safari 打开后点击底部「分享」按钮，选择「添加到主屏幕」，以全屏独立 PWA 模式获得流畅手势与后台推送支持。',
+};

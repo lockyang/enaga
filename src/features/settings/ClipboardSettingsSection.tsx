@@ -2,6 +2,7 @@ import { Copy, Check } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '../../components/ui/button';
 import { Switch } from '../../components/ui/switch';
+import { useI18n } from '../../i18n';
 import { useAppStore } from '../../state/appStore';
 
 interface ClipboardSettingsSectionProps {
@@ -11,6 +12,7 @@ interface ClipboardSettingsSectionProps {
 
 /** Renders desktop auto-detection toggle and iOS Shortcuts URL configuration guide. */
 export function ClipboardSettingsSection({ enabled, onToggle }: ClipboardSettingsSectionProps) {
+  const { t } = useI18n();
   const [copied, setCopied] = useState(false);
   const showToast = useAppStore((s) => s.showToast);
 
@@ -22,9 +24,9 @@ export function ClipboardSettingsSection({ enabled, onToggle }: ClipboardSetting
       await navigator.clipboard.writeText(templateUrl);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
-      showToast({ message: '已复制 iOS 快捷指令链接模板' });
+      showToast({ message: t('settings.clipboard.copiedToast') });
     } catch {
-      showToast({ message: '复制失败，请手动复制下方链接' });
+      showToast({ message: t('settings.clipboard.copyFailedToast') });
     }
   };
 
@@ -33,16 +35,16 @@ export function ClipboardSettingsSection({ enabled, onToggle }: ClipboardSetting
       <div className="flex items-center justify-between gap-4 border-b border-[var(--border-subtle)] pb-3">
         <div className="min-w-0">
           <div className="text-[13px] font-medium text-[var(--text-primary)]">
-            切回桌面端自动识别剪贴板日程
+            {t('settings.clipboard.title')}
           </div>
           <div className="mt-0.5 text-[12px] text-[var(--text-secondary)]">
-            仅在获得浏览器剪贴板读取权限后静默检查，不上传任何内容
+            {t('settings.clipboard.desc')}
           </div>
         </div>
 
         <Switch
           data-testid="settings-enable-clipboard"
-          aria-label="切回桌面端自动识别剪贴板日程"
+          aria-label={t('settings.clipboard.title')}
           checked={enabled}
           onCheckedChange={() => onToggle()}
         />
@@ -51,7 +53,7 @@ export function ClipboardSettingsSection({ enabled, onToggle }: ClipboardSetting
       <div className="pt-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="text-[12px] font-medium text-[var(--text-primary)]">
-            iOS 免弹窗一键识别（快捷指令方案）
+            {t('settings.clipboard.iosTitle')}
           </div>
           <Button
             type="button"
@@ -66,7 +68,7 @@ export function ClipboardSettingsSection({ enabled, onToggle }: ClipboardSetting
             ) : (
               <Copy className="h-3 w-3" aria-hidden="true" />
             )}
-            <span>{copied ? '已复制' : '复制链接模板'}</span>
+            <span>{copied ? t('settings.clipboard.copied') : t('settings.clipboard.copyBtn')}</span>
           </Button>
         </div>
 
@@ -75,9 +77,9 @@ export function ClipboardSettingsSection({ enabled, onToggle }: ClipboardSetting
         </code>
 
         <ol className="mt-2 space-y-1 text-[11px] leading-4 text-[var(--text-secondary)]">
-          <li>1. 在 iPhone「快捷指令」新建指令：添加「获取剪贴板」</li>
-          <li>2. 添加「URL 编码」（输入为剪贴板文本）</li>
-          <li>3. 添加「打开 URL」并填入上方模板 + 编码文本，可绑到轻点背面或动作按钮</li>
+          <li>{t('settings.clipboard.step1')}</li>
+          <li>{t('settings.clipboard.step2')}</li>
+          <li>{t('settings.clipboard.step3')}</li>
         </ol>
       </div>
     </section>

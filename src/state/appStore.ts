@@ -9,6 +9,14 @@ import {
   type OnboardingState,
   type OnboardingTipId,
 } from '../features/onboarding/onboardingStorage';
+import {
+  loadStoredLanguagePreference,
+  resolveLanguagePreference,
+  saveStoredLanguagePreference,
+  setRuntimeLocale,
+} from '../i18n/core';
+import { t } from '../i18n/translate';
+import type { LanguagePreference, ResolvedLocale } from '../i18n/types';
 import type { SyncStateSnapshot } from '../sync/syncTypes';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
@@ -49,6 +57,8 @@ export interface AppStoreState {
   quickAddOpen: boolean;
   themePreference: ThemePreference;
   resolvedTheme: ResolvedTheme;
+  languagePreference: LanguagePreference;
+  resolvedLocale: ResolvedLocale;
   syncState: SyncStateSnapshot;
   singleTabBlocked: boolean;
   toast: ToastItem | null;
@@ -78,6 +88,8 @@ export interface AppStoreState {
   setQuickAddOpen: (open: boolean) => void;
   setThemePreference: (pref: ThemePreference) => void;
   toggleTheme: () => void;
+  setLanguagePreference: (pref: LanguagePreference) => void;
+  refreshSystemLocale: () => void;
   setSyncState: (syncState: SyncStateSnapshot) => void;
   setSingleTabBlocked: (blocked: boolean) => void;
   showToast: (toast: ToastInput) => void;
@@ -124,6 +136,10 @@ function createToastId(): string {
 const initialResolvedTheme = resolveThemePreference('system');
 applyThemeToDocument(initialResolvedTheme);
 
+const initialLanguagePreference = loadStoredLanguagePreference();
+const initialResolvedLocale = resolveLanguagePreference(initialLanguagePreference);
+setRuntimeLocale(initialResolvedLocale);
+
 const INITIAL_APP_DATA = {
   activeSection: 'tasks' as AppSection,
   activeView: 'today' as SmartViewType,
@@ -141,6 +157,8 @@ const INITIAL_APP_DATA = {
   quickAddOpen: false,
   themePreference: 'system' as ThemePreference,
   resolvedTheme: initialResolvedTheme,
+  languagePreference: initialLanguagePreference,
+  resolvedLocale: initialResolvedLocale,
   syncState: INITIAL_SYNC_STATE,
   singleTabBlocked: false,
   toast: null as ToastItem | null,
@@ -149,48 +167,58 @@ const INITIAL_APP_DATA = {
   onboarding: loadOnboardingState(),
 };
 
+type StoreSetter = (
+  partial: Partial<AppStoreState> | ((state: AppStoreState) => Partial<AppStoreState>),
+) => void;
+
+function createNavActions(set: StoreSetter) {
+  return {
+    setActiveSection: (activeSection: AppSection) =>
+      set({ activeSection, mobileDrawerOpen: false }),
+    setActiveView: (activeView: SmartViewType) => set({ activeView }),
+    setActiveListId: (activeListId: string | null) => set({ activeListId }),
+    setActiveTagId: (activeTagId: string | null) => set({ activeTagId }),
+    openSmartView: (activeView: SmartViewType) =>
+      set({
+        activeSection: 'tasks',
+        mobileTab: 'today',
+        activeView,
+        activeListId: null,
+        activeTagId: null,
+        selectedTaskId: null,
+        mobileDrawerOpen: false,
+      }),
+    openList: (activeListId: string) =>
+      set({
+        activeSection: 'tasks',
+        mobileTab: 'today',
+        activeView: 'all',
+        activeListId,
+        activeTagId: null,
+        selectedTaskId: null,
+        mobileDrawerOpen: false,
+      }),
+    openTag: (activeTagId: string) =>
+      set({
+        activeSection: 'tasks',
+        mobileTab: 'today',
+        activeView: 'all',
+        activeListId: null,
+        activeTagId,
+        selectedTaskId: null,
+        mobileDrawerOpen: false,
+      }),
+    setSelectedTaskId: (selectedTaskId: string | null) => set({ selectedTaskId }),
+    setSidebarOpen: (sidebarOpen: boolean) => set({ sidebarOpen }),
+    toggleSidebar: () => set((state) => ({ sidebarOpen: !state.sidebarOpen })),
+    setMobileDrawerOpen: (mobileDrawerOpen: boolean) => set({ mobileDrawerOpen }),
+    setMobileTab: (mobileTab: MobileTab) => set({ mobileTab }),
+  };
+}
+
 export const useAppStore = create<AppStoreState>((set, get) => ({
   ...INITIAL_APP_DATA,
-
-  setActiveSection: (activeSection) => set({ activeSection, mobileDrawerOpen: false }),
-  setActiveView: (activeView) => set({ activeView }),
-  setActiveListId: (activeListId) => set({ activeListId }),
-  setActiveTagId: (activeTagId) => set({ activeTagId }),
-  openSmartView: (activeView) =>
-    set({
-      activeSection: 'tasks',
-      mobileTab: 'today',
-      activeView,
-      activeListId: null,
-      activeTagId: null,
-      selectedTaskId: null,
-      mobileDrawerOpen: false,
-    }),
-  openList: (activeListId) =>
-    set({
-      activeSection: 'tasks',
-      mobileTab: 'today',
-      activeView: 'all',
-      activeListId,
-      activeTagId: null,
-      selectedTaskId: null,
-      mobileDrawerOpen: false,
-    }),
-  openTag: (activeTagId) =>
-    set({
-      activeSection: 'tasks',
-      mobileTab: 'today',
-      activeView: 'all',
-      activeListId: null,
-      activeTagId,
-      selectedTaskId: null,
-      mobileDrawerOpen: false,
-    }),
-  setSelectedTaskId: (selectedTaskId) => set({ selectedTaskId }),
-  setSidebarOpen: (sidebarOpen) => set({ sidebarOpen }),
-  toggleSidebar: () => set((state) => ({ sidebarOpen: !state.sidebarOpen })),
-  setMobileDrawerOpen: (mobileDrawerOpen) => set({ mobileDrawerOpen }),
-  setMobileTab: (mobileTab) => set({ mobileTab }),
+  ...createNavActions(set),
   setSearchOpen: (searchOpen) => set({ searchOpen }),
   setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
   setSettingsTab: (settingsTab) => set({ settingsTab }),
@@ -215,6 +243,23 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
     const nextTheme: ResolvedTheme = get().resolvedTheme === 'dark' ? 'light' : 'dark';
     applyThemeToDocument(nextTheme);
     set({ themePreference: nextTheme, resolvedTheme: nextTheme });
+  },
+
+  setLanguagePreference: (languagePreference) => {
+    saveStoredLanguagePreference(languagePreference);
+    const resolvedLocale = resolveLanguagePreference(languagePreference);
+    setRuntimeLocale(resolvedLocale);
+    set({ languagePreference, resolvedLocale });
+  },
+
+  refreshSystemLocale: () => {
+    const { languagePreference, resolvedLocale: current } = get();
+    if (languagePreference !== 'system') return;
+    const resolvedLocale = resolveLanguagePreference('system');
+    if (resolvedLocale !== current) {
+      setRuntimeLocale(resolvedLocale);
+      set({ resolvedLocale });
+    }
   },
 
   setSyncState: (syncState) => set({ syncState }),
@@ -243,7 +288,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
     const next = resetOnboardingState();
     saveOnboardingState(next);
     set({ onboarding: next });
-    get().showToast({ message: '已重置新手引导提示' });
+    get().showToast({ message: t('common.onboardingReset', undefined, get().resolvedLocale) });
   },
 }));
 

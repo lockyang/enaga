@@ -5,6 +5,7 @@ import { m } from 'motion/react';
 import { useState } from 'react';
 import type { TagEntity } from '../../core/types';
 import type { SmartViewType } from '../../db/repositories';
+import { useI18n } from '../../i18n';
 import { EASE_ENTER } from '../../ui/motion/presets';
 import { RollingNumber } from '../../ui/motion/RollingNumber';
 import { TaskRow } from './TaskRow';
@@ -38,6 +39,7 @@ function TaskGroupHeader({
   isDropTargetActive: boolean;
   onToggleCollapse: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <div
       className={`sticky top-0 z-10 flex items-center justify-between border-b px-4 py-1.5 transition-colors duration-[var(--dur-fast)] md:px-6 ${
@@ -70,7 +72,7 @@ function TaskGroupHeader({
           onClick={() => void postponeOverdueToToday(group.tasks, todayIso)}
           className="rounded-[var(--radius-xs)] bg-[var(--accent-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-cobalt)] transition-[opacity,transform] duration-[var(--dur-instant)] ease-[var(--ease-spring)] hover:opacity-85 active:scale-95"
         >
-          顺延到今天
+          {t('tasks.group.postponeToday')}
         </button>
       )}
     </div>
@@ -89,6 +91,7 @@ export function TaskGroupSection({
   sourceGroupId,
   onSelectTask,
 }: TaskGroupSectionProps) {
+  const { t } = useI18n();
   const [collapsed, setCollapsed] = useState(false);
   const { isOver, setNodeRef } = useDroppable({
     id: toGroupDroppableId(group.id),
@@ -108,7 +111,7 @@ export function TaskGroupSection({
     <m.section
       ref={setNodeRef}
       data-testid={`task-group-${group.id}`}
-      aria-label={group.title || '任务列表'}
+      aria-label={group.title || t('tasks.group.listAria')}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.16, ease: EASE_ENTER }}
@@ -159,7 +162,7 @@ export function TaskGroupSection({
                       : 'border-[var(--border-subtle)] text-[var(--text-muted)]'
                   }`}
                 >
-                  拖到此处
+                  {t('tasks.group.dropHere')}
                 </li>
               )}
           </ul>

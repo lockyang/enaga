@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { parseQuickAddInput } from '../../src/core/nlp';
 import {
+  getNlpSyntaxGroups,
+  getQuickTryExamples,
   NLP_SYNTAX_GROUPS,
   QUICK_TRY_EXAMPLES,
 } from '../../src/features/onboarding/onboardingContent';
@@ -70,26 +72,50 @@ describe('onboardingStorage', () => {
 });
 
 describe('onboardingContent NLP examples', () => {
-  it('verifies every QUICK_TRY_EXAMPLES entry parses into structured NLP tokens', () => {
+  it.each(['en', 'zh-CN'] as const)(
+    'verifies every %s quick-try example parses into structured NLP tokens',
+    (locale) => {
+      const examples = getQuickTryExamples(locale);
+      expect(examples.length).toBe(4);
+      for (const item of examples) {
+        const parsed = parseQuickAddInput(item.input, { referenceDate: REF_DATE });
+        expect(parsed.cleanTitle.length).toBeGreaterThan(0);
+        expect(parsed.chips.length).toBeGreaterThan(0);
+      }
+
+      const batchItem = examples.find((e) => e.id === 'nlp-batch');
+      expect(batchItem).toBeDefined();
+      const batchParsed = parseQuickAddInput(batchItem!.input, { referenceDate: REF_DATE });
+      expect(batchParsed.schedules.length).toBe(2);
+      expect(batchParsed.schedules.every((s) => s.dueTime !== null)).toBe(true);
+
+      const repeatItem = examples.find((e) => e.id === 'nlp-repeat');
+      expect(repeatItem).toBeDefined();
+      const repeatParsed = parseQuickAddInput(repeatItem!.input, { referenceDate: REF_DATE });
+      expect(repeatParsed.repeatRule).not.toBeNull();
+    },
+  );
+
+  it.each(['en', 'zh-CN'] as const)(
+    'verifies every %s syntax popover example parses at least one NLP chip',
+    (locale) => {
+      const groups = getNlpSyntaxGroups(locale);
+      for (const group of groups) {
+        for (const item of group.items) {
+          const parsed = parseQuickAddInput(item.example, { referenceDate: REF_DATE });
+          expect(parsed.cleanTitle.length).toBeGreaterThan(0);
+          expect(parsed.chips.length).toBeGreaterThan(0);
+        }
+      }
+    },
+  );
+
+  it('preserves backward-compatible QUICK_TRY_EXAMPLES and NLP_SYNTAX_GROUPS exports', () => {
     for (const item of QUICK_TRY_EXAMPLES) {
       const parsed = parseQuickAddInput(item.input, { referenceDate: REF_DATE });
       expect(parsed.cleanTitle.length).toBeGreaterThan(0);
       expect(parsed.chips.length).toBeGreaterThan(0);
     }
-
-    const batchItem = QUICK_TRY_EXAMPLES.find((e) => e.id === 'nlp-batch');
-    expect(batchItem).toBeDefined();
-    const batchParsed = parseQuickAddInput(batchItem!.input, { referenceDate: REF_DATE });
-    expect(batchParsed.schedules.length).toBe(2);
-    expect(batchParsed.schedules.every((s) => s.dueTime !== null)).toBe(true);
-
-    const repeatItem = QUICK_TRY_EXAMPLES.find((e) => e.id === 'nlp-repeat');
-    expect(repeatItem).toBeDefined();
-    const repeatParsed = parseQuickAddInput(repeatItem!.input, { referenceDate: REF_DATE });
-    expect(repeatParsed.repeatRule).not.toBeNull();
-  });
-
-  it('verifies every syntax popover example parses at least one NLP chip', () => {
     for (const group of NLP_SYNTAX_GROUPS) {
       for (const item of group.items) {
         const parsed = parseQuickAddInput(item.example, { referenceDate: REF_DATE });

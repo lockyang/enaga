@@ -1,4 +1,5 @@
 import { AnimatePresence, m } from 'motion/react';
+import { useI18n, type TranslationKey } from '../../../i18n';
 import { EASE_ENTER } from '../../../ui/motion/presets';
 import './pomodoro.css';
 import type { TimerMode, TimerPhase } from './pomodoroLogic';
@@ -16,13 +17,18 @@ const RADIUS = 100;
 const PULSE_RADIUS = 114;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
-function getStatusText(phase: TimerPhase, mode: TimerMode): string {
-  if (phase === 'running') return mode === 'countdown' ? '专注进行中' : '正计时进行中';
-  if (phase === 'paused') return '已暂停';
-  return mode === 'countdown' ? '准备就绪 · 倒计时' : '准备就绪 · 正计时';
+function getStatusTextKey(phase: TimerPhase, mode: TimerMode): TranslationKey {
+  if (phase === 'running') {
+    return mode === 'countdown'
+      ? 'pomodoro.ring.runningCountdown'
+      : 'pomodoro.ring.runningStopwatch';
+  }
+  if (phase === 'paused') return 'pomodoro.ring.paused';
+  return mode === 'countdown' ? 'pomodoro.ring.idleCountdown' : 'pomodoro.ring.idleStopwatch';
 }
 
 export function PomodoroRing({ formattedTime, progress, phase, mode }: PomodoroRingProps) {
+  const { t } = useI18n();
   const clamped = Math.max(0, Math.min(1, progress));
   const strokeDashoffset = CIRCUMFERENCE * (1 - clamped);
   const angle = -Math.PI / 2 + clamped * Math.PI * 2;
@@ -111,7 +117,7 @@ export function PomodoroRing({ formattedTime, progress, phase, mode }: PomodoroR
                 transition={{ duration: 0.14, ease: EASE_ENTER }}
                 className="text-over-motion mt-2 text-[11px] font-medium text-[var(--text-secondary)]"
               >
-                {getStatusText(phase, mode)}
+                {t(getStatusTextKey(phase, mode))}
               </m.span>
             </AnimatePresence>
           </div>

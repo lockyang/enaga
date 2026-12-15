@@ -1,6 +1,7 @@
 import { detectClipboardSchedule, wasClipboardHandled } from '../../core/clipboardSchedule';
 import { DEFAULT_PM_THRESHOLD_HOUR } from '../../core/types';
 import { repos } from '../../db/singleton';
+import { t } from '../../i18n';
 import { useAppStore } from '../../state/appStore';
 
 export type ClipboardReadResult =
@@ -29,12 +30,12 @@ export async function triggerInteractiveClipboardScan(isMobile: boolean): Promis
   const store = useAppStore.getState();
   const result = await readClipboardTextSafe();
   if (!result.ok) {
-    store.showToast({ message: '未获得剪贴板权限，可直接长按输入框粘贴' });
+    store.showToast({ message: t('clipboard.permissionDenied') });
     return;
   }
   const trimmed = result.text.trim();
   if (!trimmed) {
-    store.showToast({ message: '剪贴板为空' });
+    store.showToast({ message: t('clipboard.empty') });
     return;
   }
 
@@ -56,7 +57,7 @@ export async function triggerInteractiveClipboardScan(isMobile: boolean): Promis
   if (isMobile) {
     store.setQuickAddOpen(true);
   }
-  store.showToast({ message: '未识别到明确时间，已填入快速输入框' });
+  store.showToast({ message: t('clipboard.filledQuickAdd') });
 }
 
 /** Silently inspects the clipboard on desktop window focus when clipboard-read permission is already granted. */

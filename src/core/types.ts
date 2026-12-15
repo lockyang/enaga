@@ -1,3 +1,5 @@
+import type { LanguagePreference } from '../i18n/types';
+
 export type DeviceId = string;
 
 export const TOMBSTONE_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
@@ -140,6 +142,7 @@ export interface TagEntity extends BaseEntity<TagSyncField> {
 
 export type UserSettingsSyncField =
   | 'theme'
+  | 'language'
   | 'weekStart'
   | 'defaultListId'
   | 'showOverdueInToday'
@@ -157,6 +160,7 @@ export type UserSettingsSyncField =
 export interface UserSettingsEntity extends BaseEntity<UserSettingsSyncField> {
   id: 'singleton';
   theme: 'system' | 'light' | 'dark';
+  language?: LanguagePreference | undefined;
   weekStart: 0 | 1;
   defaultListId: string;
   showOverdueInToday: boolean;

@@ -3,7 +3,13 @@ import { useState } from 'react';
 import { Button } from '../../components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '../../components/ui/popover';
 import { Separator } from '../../components/ui/separator';
-import { formatReminderOffset, normalizeReminders, REMINDER_PRESETS } from '../../core/reminders';
+import {
+  formatReminderOffset,
+  getReminderPresets,
+  normalizeReminders,
+  type ReminderPreset,
+} from '../../core/reminders';
+import { t, useI18n, type ResolvedLocale } from '../../i18n';
 
 interface ReminderPickerProps {
   value: readonly number[];
@@ -11,24 +17,31 @@ interface ReminderPickerProps {
   onChange: (nextReminders: number[]) => void;
 }
 
-function getReminderTriggerLabel(normalized: readonly number[], hasDueTime: boolean): string {
-  if (!hasDueTime || normalized.length === 0) return '提醒';
+function getReminderTriggerLabel(
+  normalized: readonly number[],
+  hasDueTime: boolean,
+  presets: readonly ReminderPreset[],
+  locale: ResolvedLocale,
+): string {
+  if (!hasDueTime || normalized.length === 0) return t('reminder.trigger', undefined, locale);
   if (normalized.length === 1) {
     const minutes = normalized[0];
     if (minutes !== undefined) {
-      const preset = REMINDER_PRESETS.find((item) => item.minutes === minutes);
-      return preset ? preset.shortLabel : formatReminderOffset(minutes);
+      const preset = presets.find((item) => item.minutes === minutes);
+      return preset ? preset.shortLabel : formatReminderOffset(minutes, locale);
     }
   }
-  return `${normalized.length} 个提醒`;
+  return t('reminder.count', { count: normalized.length }, locale);
 }
 
 /** Multi-select reminder offset picker bound to a task's timed due date. */
 export function ReminderPicker({ value, hasDueTime, onChange }: ReminderPickerProps) {
+  const { locale, t: translate } = useI18n();
   const [open, setOpen] = useState(false);
+  const presets = getReminderPresets(locale);
   const normalized = normalizeReminders(value);
   const hasActiveReminders = hasDueTime && normalized.length > 0;
-  const label = getReminderTriggerLabel(normalized, hasDueTime);
+  const label = getReminderTriggerLabel(normalized, hasDueTime, presets, locale);
 
   const toggleOffset = (minutes: number) => {
     const next = normalized.includes(minutes)
@@ -63,12 +76,12 @@ export function ReminderPicker({ value, hasDueTime, onChange }: ReminderPickerPr
       >
         {!hasDueTime ? (
           <p className="text-[12px] leading-snug text-[var(--text-secondary)]">
-            请先在左侧设置具体时间，再选择提前提醒
+            {translate('reminder.requireDueTime')}
           </p>
         ) : (
           <div>
             <div className="space-y-0.5">
-              {REMINDER_PRESETS.map((preset) => {
+              {presets.map((preset) => {
                 const selected = normalized.includes(preset.minutes);
                 return (
                   <Button
@@ -101,7 +114,7 @@ export function ReminderPicker({ value, hasDueTime, onChange }: ReminderPickerPr
               onClick={() => onChange([])}
               className="h-7 w-full justify-center px-2 text-[11px] text-[var(--status-danger)] hover:text-[var(--status-danger)]"
             >
-              清除全部提醒
+              {translate('reminder.clearAll')}
             </Button>
           </div>
         )}

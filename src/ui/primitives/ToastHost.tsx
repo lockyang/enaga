@@ -1,12 +1,14 @@
 import { X } from 'lucide-react';
 import { AnimatePresence, m } from 'motion/react';
 import { useEffect } from 'react';
+import { useI18n } from '../../i18n';
 import { useAppStore } from '../../state/appStore';
 import { SPRING_SNAPPY } from '../motion/presets';
 
 const TOAST_AUTO_DISMISS_MS = 4000;
 
 export function ToastHost() {
+  const { t } = useI18n();
   const toast = useAppStore((state) => state.toast);
   const dismissToast = useAppStore((state) => state.dismissToast);
 
@@ -55,13 +57,13 @@ export function ToastHost() {
                 onClick={handleUndo}
                 className="tabular-readout rounded-[var(--radius-xs)] px-2 py-1 text-[12px] font-medium text-[var(--accent-cobalt)] transition-[background-color,transform] duration-[var(--dur-instant)] ease-[var(--ease-spring)] hover:bg-[var(--accent-subtle)] active:scale-95"
               >
-                {toast.undoLabel ?? '撤销'}
+                {toast.undoLabel ?? t('common.undo')}
               </button>
             ) : null}
 
             <button
               type="button"
-              aria-label="关闭提示"
+              aria-label={t('ui.dismissToast')}
               onClick={dismissToast}
               className="inline-flex h-6 w-6 items-center justify-center rounded-[var(--radius-xs)] text-[var(--text-muted)] transition-[background-color,color,transform] duration-[var(--dur-fast)] ease-[var(--ease-spring)] hover:rotate-90 hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] active:scale-90"
             >

@@ -2,6 +2,7 @@ import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { ChevronDown, GripVertical, Pin, Repeat } from 'lucide-react';
 import { useState } from 'react';
 import type { TagEntity, TaskEntity } from '../../../core/types';
+import { useI18n } from '../../../i18n';
 import { RollingNumber } from '../../../ui/motion/RollingNumber';
 import { resolvePaletteColor } from '../../../ui/palette';
 import { PriorityCheckbox } from '../../../ui/primitives/PriorityCheckbox';
@@ -17,6 +18,7 @@ interface QuadrantTaskMetaProps {
 }
 
 function QuadrantTaskMeta({ task, tagMap, todayIso }: QuadrantTaskMetaProps) {
+  useI18n();
   const activeSubtasks = task.subtasks.filter((sub) => sub.deletedAt === null);
   const doneSubtasks = activeSubtasks.filter((sub) => sub.completed).length;
   const due = formatRelativeDue(task.dueDate, task.dueTime, todayIso);
@@ -157,6 +159,67 @@ export interface QuadrantCardProps {
   onSelectTask: (taskId: string) => void;
 }
 
+function QuadrantCardHeader({
+  meta,
+  title,
+  subtitle,
+  count,
+  mobileExpanded,
+  onToggleMobile,
+}: {
+  meta: QuadrantMeta;
+  title: string;
+  subtitle: string;
+  count: number;
+  mobileExpanded: boolean;
+  onToggleMobile: () => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <header className="flex shrink-0 items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-sidebar)] px-3 py-2">
+      <div className="flex min-w-0 items-center gap-2">
+        <span
+          aria-hidden="true"
+          className="h-2 w-2 shrink-0 rounded-full"
+          style={{ backgroundColor: meta.dotColor }}
+        />
+        <span className="tabular-readout text-[11px] font-semibold text-[var(--text-muted)]">
+          {meta.code}
+        </span>
+        <h2 className="truncate text-[13px] font-semibold text-[var(--text-primary)]">{title}</h2>
+        <span className="hidden text-[11px] text-[var(--text-muted)] sm:inline">· {subtitle}</span>
+      </div>
+
+      <div className="flex shrink-0 items-center gap-1.5">
+        <span
+          data-testid={`quadrant-count-${meta.id}`}
+          style={{ backgroundColor: meta.badgeBg, color: meta.badgeText }}
+          className="tabular-readout inline-flex min-w-[22px] items-center justify-center rounded-[var(--radius-pill)] px-1.5 py-0.5 text-[11px] font-medium"
+        >
+          <RollingNumber value={count} />
+        </span>
+        <button
+          type="button"
+          aria-label={
+            mobileExpanded
+              ? t('eisenhower.quadrant.collapse', { title })
+              : t('eisenhower.quadrant.expand', { title })
+          }
+          aria-expanded={mobileExpanded}
+          onClick={onToggleMobile}
+          className="inline-flex h-6 w-6 items-center justify-center rounded-[var(--radius-xs)] text-[var(--text-muted)] hover:bg-[var(--bg-hover)] md:hidden"
+        >
+          <ChevronDown
+            className={`h-3.5 w-3.5 transition-transform duration-[160ms] ease-[var(--ease-standard)] ${
+              mobileExpanded ? 'rotate-0' : '-rotate-90'
+            }`}
+          />
+        </button>
+      </div>
+    </header>
+  );
+}
+
 export function QuadrantCard({
   meta,
   tasks,
@@ -166,14 +229,17 @@ export function QuadrantCard({
   isDropHighlighted,
   onSelectTask,
 }: QuadrantCardProps) {
+  const { t } = useI18n();
   const { setNodeRef, isOver } = useDroppable({ id: meta.id });
   const [mobileExpanded, setMobileExpanded] = useState(true);
   const activeOver = isOver && isDropHighlighted;
+  const title = t(meta.titleKey);
+  const subtitle = t(meta.subtitleKey);
 
   return (
     <section
       ref={setNodeRef}
-      aria-label={meta.title}
+      aria-label={title}
       data-testid={`quadrant-${meta.id}`}
       className={`flex min-h-[160px] flex-col overflow-hidden rounded-[var(--radius-md)] border transition-[border-color,background-color,transform] duration-[var(--dur-fast)] ease-[var(--ease-spring)] md:min-h-0 ${
         activeOver
@@ -181,47 +247,14 @@ export function QuadrantCard({
           : 'border-[var(--border-subtle)] bg-[var(--bg-canvas)]'
       }`}
     >
-      <header className="flex shrink-0 items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-sidebar)] px-3 py-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <span
-            aria-hidden="true"
-            className="h-2 w-2 shrink-0 rounded-full"
-            style={{ backgroundColor: meta.dotColor }}
-          />
-          <span className="tabular-readout text-[11px] font-semibold text-[var(--text-muted)]">
-            {meta.code}
-          </span>
-          <h2 className="truncate text-[13px] font-semibold text-[var(--text-primary)]">
-            {meta.title}
-          </h2>
-          <span className="hidden text-[11px] text-[var(--text-muted)] sm:inline">
-            · {meta.subtitle}
-          </span>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-1.5">
-          <span
-            data-testid={`quadrant-count-${meta.id}`}
-            style={{ backgroundColor: meta.badgeBg, color: meta.badgeText }}
-            className="tabular-readout inline-flex min-w-[22px] items-center justify-center rounded-[var(--radius-pill)] px-1.5 py-0.5 text-[11px] font-medium"
-          >
-            <RollingNumber value={tasks.length} />
-          </span>
-          <button
-            type="button"
-            aria-label={mobileExpanded ? `折叠${meta.title}` : `展开${meta.title}`}
-            aria-expanded={mobileExpanded}
-            onClick={() => setMobileExpanded((prev) => !prev)}
-            className="inline-flex h-6 w-6 items-center justify-center rounded-[var(--radius-xs)] text-[var(--text-muted)] hover:bg-[var(--bg-hover)] md:hidden"
-          >
-            <ChevronDown
-              className={`h-3.5 w-3.5 transition-transform duration-[160ms] ease-[var(--ease-standard)] ${
-                mobileExpanded ? 'rotate-0' : '-rotate-90'
-              }`}
-            />
-          </button>
-        </div>
-      </header>
+      <QuadrantCardHeader
+        meta={meta}
+        title={title}
+        subtitle={subtitle}
+        count={tasks.length}
+        mobileExpanded={mobileExpanded}
+        onToggleMobile={() => setMobileExpanded((prev) => !prev)}
+      />
 
       <div
         className={`grid transition-[grid-template-rows] duration-[200ms] ease-[var(--ease-standard)] md:flex md:min-h-0 md:flex-1 md:flex-col ${
@@ -232,7 +265,9 @@ export function QuadrantCard({
           {tasks.length === 0 ? (
             <div className="flex flex-1 items-center justify-center px-3 py-6 text-center">
               <p className="text-[12px] text-[var(--text-muted)]">
-                {activeOver ? '松手移入此象限' : '拖拽任务到此象限'}
+                {activeOver
+                  ? t('eisenhower.quadrant.dropHere')
+                  : t('eisenhower.quadrant.emptyDrag')}
               </p>
             </div>
           ) : (

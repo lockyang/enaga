@@ -2,9 +2,10 @@ import { BookOpen, Cloud, Sparkles, X } from 'lucide-react';
 import { AnimatePresence, m } from 'motion/react';
 import { Button } from '../../components/ui/button';
 import type { SmartViewType } from '../../db/repositories';
+import { useI18n, type TranslationKey } from '../../i18n';
 import { useAppStore } from '../../state/appStore';
 import { SPRING_GENTLE } from '../../ui/motion/presets';
-import { QUICK_TRY_EXAMPLES } from './onboardingContent';
+import { getQuickTryExamples } from './onboardingContent';
 
 interface TaskEmptyOnboardingProps {
   readonly effectiveView: SmartViewType;
@@ -17,34 +18,48 @@ const WELCOME_VIEWS = new Set<SmartViewType>(['today', 'inbox', 'all']);
 function getCalmEmptyCopy(
   effectiveView: SmartViewType,
   isMobile: boolean,
+  t: (key: TranslationKey) => string,
 ): {
   title: string;
   subtitle: string;
 } {
   if (effectiveView === 'trash') {
-    return { title: '垃圾桶为空', subtitle: '删除的任务会在此保留 30 天，随时可恢复' };
+    return {
+      title: t('onboarding.empty.trashTitle'),
+      subtitle: t('onboarding.empty.trashSubtitle'),
+    };
   }
   if (effectiveView === 'completed') {
-    return { title: '暂无已完成任务', subtitle: '完成任务后会按日期归档展示，也可加载年度历史' };
+    return {
+      title: t('onboarding.empty.completedTitle'),
+      subtitle: t('onboarding.empty.completedSubtitle'),
+    };
   }
   if (effectiveView === 'next7') {
     return {
-      title: '未来 7 天暂无待办',
-      subtitle: isMobile ? '点击右下角 + 安排新的日程' : '在上方输入「下周一 开会」即可排入日程',
+      title: t('onboarding.empty.next7Title'),
+      subtitle: t(
+        isMobile ? 'onboarding.empty.next7SubtitleMobile' : 'onboarding.empty.next7SubtitleDesktop',
+      ),
     };
   }
   return {
-    title: '暂无任务',
-    subtitle: isMobile
-      ? '点击右下角 + 快速添加，按 ? 或在侧栏打开使用指南'
-      : '输入标题按回车创建 · 按 N 快速输入 · 按 ? 查看快捷键与指南',
+    title: t('onboarding.empty.defaultTitle'),
+    subtitle: t(
+      isMobile
+        ? 'onboarding.empty.defaultSubtitleMobile'
+        : 'onboarding.empty.defaultSubtitleDesktop',
+    ),
   };
 }
 
 function WelcomeExamplesGrid({ onTryExample }: { readonly onTryExample: (input: string) => void }) {
+  const { locale } = useI18n();
+  const examples = getQuickTryExamples(locale);
+
   return (
     <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-      {QUICK_TRY_EXAMPLES.map((item) => (
+      {examples.map((item) => (
         <button
           key={item.id}
           type="button"
@@ -78,6 +93,8 @@ function WelcomeOnboardingCard({
   readonly onOpenSync: () => void;
   readonly onDismiss: () => void;
 }) {
+  const { t } = useI18n();
+
   return (
     <m.div
       key="welcome-onboarding-card"
@@ -93,19 +110,21 @@ function WelcomeOnboardingCard({
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--text-primary)]">
               <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--accent-cobalt)]" />
-              <span>欢迎使用 · 点选示例立即体验智能解析</span>
+              <span>{t('onboarding.welcome.title')}</span>
             </div>
             <p className="mt-0.5 text-[12px] text-[var(--text-secondary)]">
-              {isMobile
-                ? '点下方示例会自动填入快速添加面板，确认后即可创建任务。'
-                : '点下方示例会自动填入上方输入框，实时预览标签拆解，按回车即可创建。'}
+              {t(
+                isMobile
+                  ? 'onboarding.welcome.subtitleMobile'
+                  : 'onboarding.welcome.subtitleDesktop',
+              )}
             </p>
           </div>
 
           <button
             type="button"
             data-testid="dismiss-welcome-card"
-            aria-label="不再提示入门引导"
+            aria-label={t('onboarding.welcome.dismissAria')}
             onClick={onDismiss}
             className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--radius-xs)] text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
           >
@@ -126,7 +145,7 @@ function WelcomeOnboardingCard({
               className="h-7 gap-1.5 text-[12px]"
             >
               <BookOpen className="h-3.5 w-3.5 text-[var(--accent-cobalt)]" aria-hidden="true" />
-              <span>打开完整指南</span>
+              <span>{t('onboarding.welcome.openGuide')}</span>
             </Button>
             <Button
               type="button"
@@ -137,7 +156,7 @@ function WelcomeOnboardingCard({
               className="h-7 gap-1.5 text-[12px] text-[var(--text-secondary)]"
             >
               <Cloud className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>连接 Google Drive 同步</span>
+              <span>{t('onboarding.welcome.connectSync')}</span>
             </Button>
           </div>
 
@@ -146,7 +165,7 @@ function WelcomeOnboardingCard({
             onClick={onDismiss}
             className="text-[11px] text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)]"
           >
-            不再提示
+            {t('onboarding.welcome.dismissLabel')}
           </button>
         </div>
       </div>
@@ -159,6 +178,7 @@ export function TaskEmptyOnboarding({
   totalTaskCount,
   isMobile,
 }: TaskEmptyOnboardingProps) {
+  const { t } = useI18n();
   const welcomeDismissed = useAppStore((s) => s.onboarding.dismissed.welcomeCard);
   const dismissOnboardingTip = useAppStore((s) => s.dismissOnboardingTip);
   const openGuide = useAppStore((s) => s.openGuide);
@@ -193,7 +213,7 @@ export function TaskEmptyOnboarding({
     );
   }
 
-  const copy = getCalmEmptyCopy(effectiveView, isMobile);
+  const copy = getCalmEmptyCopy(effectiveView, isMobile, t);
 
   return (
     <AnimatePresence>

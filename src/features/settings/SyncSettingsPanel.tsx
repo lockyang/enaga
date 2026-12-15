@@ -1,11 +1,13 @@
 import { Cloud, CloudOff, LogIn, LogOut, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
+import { useI18n } from '../../i18n';
 import { useAppStore } from '../../state/appStore';
 import { syncController } from '../../sync/syncRuntime';
 import type { SyncStateSnapshot } from '../../sync/syncTypes';
 import { formatSyncTimestamp, getSyncStatusLabel } from './settingsUtils';
 
 function SyncStatusCard({ syncState }: { readonly syncState: SyncStateSnapshot }) {
+  const { locale, t } = useI18n();
   const { status, user, lastSyncAt, pendingCount, lastError } = syncState;
 
   return (
@@ -19,10 +21,10 @@ function SyncStatusCard({ syncState }: { readonly syncState: SyncStateSnapshot }
           )}
           <div>
             <div className="text-[14px] font-semibold text-[var(--text-primary)]">
-              {user ? user.email : '尚未连接 Google Drive'}
+              {user ? user.email : t('sync.notConnected')}
             </div>
             <div className="mt-0.5 text-[12px] text-[var(--text-secondary)]">
-              数据仅保存在您个人 Google Drive 专属文件夹{' '}
+              {t('sync.storageNotePrefix')}
               <code className="tabular-readout">Enaga/</code>
             </div>
           </div>
@@ -32,22 +34,22 @@ function SyncStatusCard({ syncState }: { readonly syncState: SyncStateSnapshot }
           data-testid="sync-status-badge"
           className="tabular-readout shrink-0 rounded-[var(--radius-pill)] bg-[var(--accent-subtle)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--accent-cobalt)]"
         >
-          {getSyncStatusLabel(status, pendingCount)}
+          {getSyncStatusLabel(status, pendingCount, locale)}
         </span>
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-3 border-t border-[var(--border-subtle)] pt-3 text-[12px]">
         <div>
-          <span className="text-[var(--text-muted)]">最近同步时间</span>
+          <span className="text-[var(--text-muted)]">{t('sync.lastSyncAt')}</span>
           <div
             data-testid="sync-last-timestamp"
             className="tabular-readout mt-0.5 font-medium text-[var(--text-primary)]"
           >
-            {formatSyncTimestamp(lastSyncAt)}
+            {formatSyncTimestamp(lastSyncAt, locale)}
           </div>
         </div>
         <div>
-          <span className="text-[var(--text-muted)]">待同步本地变更</span>
+          <span className="text-[var(--text-muted)]">{t('sync.pendingCount')}</span>
           <div
             data-testid="sync-pending-count"
             className="tabular-readout mt-0.5 font-medium text-[var(--text-primary)]"
@@ -67,6 +69,8 @@ function SyncStatusCard({ syncState }: { readonly syncState: SyncStateSnapshot }
 }
 
 function SyncLegalLinks() {
+  const { t } = useI18n();
+
   return (
     <div className="flex items-center gap-3 text-[12px] text-[var(--text-muted)]">
       <a
@@ -75,7 +79,7 @@ function SyncLegalLinks() {
         rel="noopener noreferrer"
         className="hover:text-[var(--text-primary)] hover:underline"
       >
-        隐私权政策
+        {t('sync.privacyPolicy')}
       </a>
       <span aria-hidden="true">·</span>
       <a
@@ -84,13 +88,14 @@ function SyncLegalLinks() {
         rel="noopener noreferrer"
         className="hover:text-[var(--text-primary)] hover:underline"
       >
-        服务条款
+        {t('sync.termsOfService')}
       </a>
     </div>
   );
 }
 
 export function SyncSettingsPanel() {
+  const { t } = useI18n();
   const syncState = useAppStore((state) => state.syncState);
   const showToast = useAppStore((state) => state.showToast);
   const [busy, setBusy] = useState(false);
@@ -103,7 +108,7 @@ export function SyncSettingsPanel() {
     setBusy(true);
     try {
       const result = await syncController.syncNow('manual');
-      if (result.status === 'synced') showToast({ message: 'Google Drive 同步完成' });
+      if (result.status === 'synced') showToast({ message: t('sync.toastCompleted') });
       else if (result.errorMessage) showToast({ message: result.errorMessage });
     } finally {
       setBusy(false);
@@ -114,7 +119,7 @@ export function SyncSettingsPanel() {
     setBusy(true);
     try {
       await syncController.logout();
-      showToast({ message: '已断开 Google Drive 连接（本地数据已保留）' });
+      showToast({ message: t('sync.toastDisconnected') });
     } finally {
       setBusy(false);
     }
@@ -134,7 +139,7 @@ export function SyncSettingsPanel() {
           >
             <LogIn className="h-4 w-4" />
             <span>
-              {status === 'auth_required' ? '重新授权 Google Drive' : '连接 Google Drive'}
+              {status === 'auth_required' ? t('sync.reconnectBtn') : t('sync.connectBtn')}
             </span>
           </button>
         ) : null}
@@ -154,7 +159,7 @@ export function SyncSettingsPanel() {
                 }
                 className="h-4 w-4"
               />
-              <span>{status === 'syncing' ? '同步中…' : '立即同步'}</span>
+              <span>{status === 'syncing' ? t('sync.syncingBtn') : t('sync.syncNowBtn')}</span>
             </button>
 
             <button
@@ -165,7 +170,7 @@ export function SyncSettingsPanel() {
               className="inline-flex h-9 items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--border-default)] px-3.5 text-[13px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--status-danger)] disabled:opacity-50"
             >
               <LogOut className="h-4 w-4" />
-              <span>断开连接</span>
+              <span>{t('sync.disconnectBtn')}</span>
             </button>
           </>
         ) : null}

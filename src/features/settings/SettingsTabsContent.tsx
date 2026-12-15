@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { Badge } from '../../components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import { repos } from '../../db/singleton';
+import { useI18n, type TranslationKey } from '../../i18n';
 import { useAppStore, type SettingsTabId } from '../../state/appStore';
 import { ScrollShadowContainer } from '../../ui/primitives/ScrollShadowContainer';
 import { AppearanceSettingsPanel } from './AppearanceSettingsPanel';
@@ -10,15 +11,16 @@ import { ConflictRecoveryPanel } from './ConflictRecoveryPanel';
 import { PushSettingsPanel } from './PushSettingsPanel';
 import { SyncSettingsPanel } from './SyncSettingsPanel';
 
-const TABS: readonly { readonly id: SettingsTabId; readonly label: string }[] = [
-  { id: 'appearance', label: '外观偏好' },
-  { id: 'notifications', label: '通知推送' },
-  { id: 'sync', label: '云同步' },
-  { id: 'backup', label: '备份数据' },
-  { id: 'conflicts', label: '冲突恢复' },
+const TABS: readonly { readonly id: SettingsTabId; readonly labelKey: TranslationKey }[] = [
+  { id: 'appearance', labelKey: 'settings.tab.appearance' },
+  { id: 'notifications', labelKey: 'settings.tab.notifications' },
+  { id: 'sync', labelKey: 'settings.tab.sync' },
+  { id: 'backup', labelKey: 'settings.tab.backup' },
+  { id: 'conflicts', labelKey: 'settings.tab.conflicts' },
 ];
 
 export function SettingsTabsContent() {
+  const { t } = useI18n();
   const activeTab = useAppStore((state) => state.settingsTab);
   const setActiveTab = useAppStore((state) => state.setSettingsTab);
   const unresolvedConflicts = useLiveQuery(() => repos.listConflicts(true), [], []);
@@ -31,7 +33,7 @@ export function SettingsTabsContent() {
     >
       <div className="shrink-0 border-b border-[var(--border-subtle)] px-4 py-2">
         <TabsList
-          aria-label="设置分类"
+          aria-label={t('settings.tabsAriaLabel')}
           className="enaga-scrollbar w-full justify-start overflow-x-auto sm:w-auto"
         >
           {TABS.map((tab) => (
@@ -41,7 +43,7 @@ export function SettingsTabsContent() {
               data-testid={`settings-tab-${tab.id}`}
               className="gap-1.5"
             >
-              <span>{tab.label}</span>
+              <span>{t(tab.labelKey)}</span>
               {tab.id === 'conflicts' && unresolvedConflicts.length > 0 ? (
                 <Badge
                   variant="destructive"

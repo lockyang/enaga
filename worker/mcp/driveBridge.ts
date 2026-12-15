@@ -48,6 +48,7 @@ export function createDefaultSettings(now: number): UserSettingsEntity {
     restoredAt: null,
     fieldClock: {},
     theme: 'system',
+    language: 'system',
     weekStart: 1,
     defaultListId: INBOX_LIST_ID,
     showOverdueInToday: true,

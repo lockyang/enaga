@@ -8,6 +8,7 @@ import {
 import type { MeridiemMode, NlpParseResult } from '../../core/nlp';
 import { DEFAULT_PM_THRESHOLD_HOUR, DEFAULT_SETTINGS_ID } from '../../core/types';
 import { db, repos } from '../../db/singleton';
+import { useI18n } from '../../i18n';
 import { useAppStore } from '../../state/appStore';
 import { SPRING_SNAPPY } from '../../ui/motion/presets';
 import { QuickAddBatchSection, useBatchScheduleControls } from './QuickAddBatchPreview';
@@ -69,13 +70,14 @@ function ClipboardBannerCard({
   readonly onEdit: () => void;
   readonly onCreate: (opts: ClipboardCreateOptions) => void;
 }) {
+  const { t } = useI18n();
   const showToast = useAppStore((s) => s.showToast);
   const batch = useBatchScheduleControls(candidate.normalizedText, pmThresholdHour);
 
   const submitCreate = () => {
     if (batch.needsTitle && !batch.batchTitle.trim()) {
       batch.batchTitleRef.current?.focus();
-      showToast({ message: '请先补充任务名称' });
+      showToast({ message: t('quickAdd.toast.needTitle') });
       return;
     }
     onCreate({
@@ -90,7 +92,7 @@ function ClipboardBannerCard({
     <m.aside
       key={candidate.fingerprint}
       role="region"
-      aria-label="剪贴板日程识别"
+      aria-label={t('clipboard.bannerAria')}
       data-testid="clipboard-schedule-banner"
       initial={{ opacity: 0, y: 14, scale: 0.97 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -102,12 +104,12 @@ function ClipboardBannerCard({
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--accent-cobalt)]">
           <ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>{batch.isBatch ? '检测到剪贴板周排期' : '检测到剪贴板日程'}</span>
+          <span>{t(batch.isBatch ? 'clipboard.detectedBatch' : 'clipboard.detectedSingle')}</span>
         </div>
         <button
           type="button"
           data-testid="clipboard-banner-dismiss"
-          aria-label="忽略剪贴板日程"
+          aria-label={t('clipboard.dismissAria')}
           onClick={onDismiss}
           className="inline-flex h-6 w-6 items-center justify-center rounded-[var(--radius-xs)] text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
         >
@@ -132,7 +134,7 @@ function ClipboardBannerCard({
           onClick={onEdit}
           className="rounded-[var(--radius-xs)] border border-[var(--border-default)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-[12px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
         >
-          编辑
+          {t('clipboard.edit')}
         </button>
         <button
           type="button"
@@ -140,7 +142,9 @@ function ClipboardBannerCard({
           onClick={submitCreate}
           className="rounded-[var(--radius-xs)] bg-[var(--accent-cobalt)] px-3 py-1.5 text-[12px] font-medium text-[var(--accent-on-primary)] hover:bg-[var(--accent-cobalt-hover)]"
         >
-          {batch.isBatch ? `创建 ${batch.parsed.schedules.length} 条` : '直接创建'}
+          {batch.isBatch
+            ? t('clipboard.createBatch', { count: batch.parsed.schedules.length })
+            : t('clipboard.createSingle')}
         </button>
       </div>
     </m.aside>

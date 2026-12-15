@@ -19,16 +19,21 @@ import {
   type TaskEntity,
 } from '../../core/types';
 import { repos } from '../../db/singleton';
+import { useI18n } from '../../i18n';
 import { isImeComposing } from '../../lib/ime';
 import { syncController } from '../../sync/syncRuntime';
 import { SPRING_BOUNCE, SPRING_SNAPPY, SPRING_TACTILE } from '../../ui/motion/presets';
 import { DEFAULT_PRESET_COLOR, resolvePaletteColor } from '../../ui/palette';
 
-const PRIORITY_OPTIONS: ReadonlyArray<{ value: Priority; label: string; colorClass: string }> = [
-  { value: 3, label: '高优先级', colorClass: 'text-[var(--priority-high)]' },
-  { value: 2, label: '中优先级', colorClass: 'text-[var(--priority-medium)]' },
-  { value: 1, label: '低优先级', colorClass: 'text-[var(--priority-low)]' },
-  { value: 0, label: '无优先级', colorClass: 'text-[var(--text-muted)]' },
+const PRIORITY_OPTIONS: ReadonlyArray<{
+  value: Priority;
+  labelKey: 'nlp.priority.high' | 'nlp.priority.medium' | 'nlp.priority.low' | 'nlp.priority.none';
+  colorClass: string;
+}> = [
+  { value: 3, labelKey: 'nlp.priority.high', colorClass: 'text-[var(--priority-high)]' },
+  { value: 2, labelKey: 'nlp.priority.medium', colorClass: 'text-[var(--priority-medium)]' },
+  { value: 1, labelKey: 'nlp.priority.low', colorClass: 'text-[var(--priority-low)]' },
+  { value: 0, labelKey: 'nlp.priority.none', colorClass: 'text-[var(--text-muted)]' },
 ];
 
 export function TaskConflictBanner({
@@ -40,6 +45,7 @@ export function TaskConflictBanner({
   taskId: string;
   onRestoredNote: (note: string) => void;
 }) {
+  const { t } = useI18n();
   if (conflicts.length === 0) return null;
   const conflict = conflicts[0]!;
 
@@ -64,14 +70,14 @@ export function TaskConflictBanner({
     >
       <div className="flex items-center gap-1.5 font-medium text-[var(--status-danger)]">
         <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-        <span>检测到备注冲突副本</span>
+        <span>{t('tasks.conflict.detected')}</span>
       </div>
       <p className="mt-1.5 line-clamp-3 rounded-[var(--radius-xs)] bg-[var(--bg-canvas)] p-2 text-[var(--text-secondary)]">
-        {conflict.discardedValue || '（空备注）'}
+        {conflict.discardedValue || t('tasks.conflict.emptyNote')}
       </p>
       <div className="mt-2 flex items-center gap-2">
         <Button size="sm" onClick={() => void handleRestore()} className="h-6 px-2.5 text-[11px]">
-          恢复冲突版本
+          {t('tasks.conflict.restore')}
         </Button>
         <Button
           variant="outline"
@@ -79,7 +85,7 @@ export function TaskConflictBanner({
           onClick={() => void handleDismiss()}
           className="h-6 bg-[var(--bg-canvas)] px-2.5 text-[11px] text-[var(--text-secondary)]"
         >
-          保留当前并忽略
+          {t('tasks.conflict.dismiss')}
         </Button>
       </div>
     </m.div>
@@ -95,6 +101,7 @@ export function TaskListAndPrioritySelectors({
   lists: readonly ListEntity[];
   onPatch: (patch: { listId?: string; priority?: Priority }) => void;
 }) {
+  const { t } = useI18n();
   const currentColorClass =
     PRIORITY_OPTIONS.find((p) => p.value === task.priority)?.colorClass ??
     'text-[var(--text-muted)]';
@@ -106,7 +113,7 @@ export function TaskListAndPrioritySelectors({
         onValueChange={(val) => onPatch({ priority: Number(val) as Priority })}
       >
         <SelectTrigger
-          aria-label="优先级"
+          aria-label={t('tasks.detail.priorityAria')}
           data-testid="detail-priority-select"
           className="h-7 w-auto min-w-[104px] gap-1.5 bg-[var(--bg-canvas)] px-2 text-[12px]"
         >
@@ -118,7 +125,7 @@ export function TaskListAndPrioritySelectors({
         <SelectContent>
           {PRIORITY_OPTIONS.map((opt) => (
             <SelectItem key={opt.value} value={String(opt.value)} className="text-[12px]">
-              {opt.label}
+              {t(opt.labelKey)}
             </SelectItem>
           ))}
         </SelectContent>
@@ -126,7 +133,7 @@ export function TaskListAndPrioritySelectors({
 
       <Select value={task.listId} onValueChange={(listId) => onPatch({ listId })}>
         <SelectTrigger
-          aria-label="所属清单"
+          aria-label={t('tasks.detail.listAria')}
           data-testid="detail-list-select"
           className="h-7 w-auto max-w-[170px] min-w-[104px] gap-1.5 bg-[var(--bg-canvas)] px-2 text-[12px]"
         >
@@ -140,7 +147,7 @@ export function TaskListAndPrioritySelectors({
         </SelectTrigger>
         <SelectContent>
           <SelectItem value={INBOX_LIST_ID} className="text-[12px]">
-            收集箱
+            {t('tasks.view.inbox')}
           </SelectItem>
           {lists
             .filter((l) => !l.archived && l.id !== INBOX_LIST_ID)
@@ -209,6 +216,7 @@ export function TaskTagPicker({
   allTags: readonly TagEntity[];
   onChangeTags: (tags: string[]) => void;
 }) {
+  const { t } = useI18n();
   const [newTagName, setNewTagName] = useState('');
   const selectedSet = new Set(task.tags);
 
@@ -236,7 +244,7 @@ export function TaskTagPicker({
     <div className="space-y-2">
       <div className="flex items-center gap-1.5 text-[12px] font-medium text-[var(--text-secondary)]">
         <Tag className="h-3.5 w-3.5" />
-        <span>标签</span>
+        <span>{t('tasks.detail.tagsHeading')}</span>
       </div>
       <div className="flex flex-wrap gap-1.5">
         {allTags.map((tag) => (
@@ -255,7 +263,7 @@ export function TaskTagPicker({
         />
         <Input
           type="text"
-          aria-label="新建或添加标签"
+          aria-label={t('tasks.detail.tagInputLabel')}
           enterKeyHint="done"
           value={newTagName}
           onChange={(e) => setNewTagName(e.target.value)}
@@ -266,7 +274,7 @@ export function TaskTagPicker({
               void handleCreateTag();
             }
           }}
-          placeholder="新建或添加标签..."
+          placeholder={t('tasks.detail.tagInputPlaceholder')}
           className="h-7 border-transparent pl-7 text-[12px]"
         />
       </div>

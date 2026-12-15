@@ -5,6 +5,7 @@ import { useState, type KeyboardEvent } from 'react';
 import { Input } from '../../components/ui/input';
 import { INBOX_LIST_ID, type Priority } from '../../core/types';
 import { db, repos } from '../../db/singleton';
+import { useI18n, type TranslationKey } from '../../i18n';
 import { isImeComposing } from '../../lib/ime';
 import { useAppNavigation } from '../../router/useAppNavigation';
 import { useAppStore } from '../../state/appStore';
@@ -25,21 +26,24 @@ interface SearchPanelProps {
   readonly onClose?: (() => void) | undefined;
 }
 
-const STATUS_FILTERS: readonly { readonly value: SearchStatusFilter; readonly label: string }[] = [
-  { value: 'all', label: '全部状态' },
-  { value: 'active', label: '未完成' },
-  { value: 'completed', label: '已完成' },
+const STATUS_FILTERS: readonly {
+  readonly value: SearchStatusFilter;
+  readonly labelKey: TranslationKey;
+}[] = [
+  { value: 'all', labelKey: 'search.status.all' },
+  { value: 'active', labelKey: 'search.status.active' },
+  { value: 'completed', labelKey: 'search.status.completed' },
 ];
 
 const PRIORITY_FILTERS: readonly {
   readonly value: SearchPriorityFilter;
-  readonly label: string;
+  readonly labelKey: TranslationKey;
 }[] = [
-  { value: 'all', label: '全部优先级' },
-  { value: 3, label: '高' },
-  { value: 2, label: '中' },
-  { value: 1, label: '低' },
-  { value: 0, label: '无' },
+  { value: 'all', labelKey: 'search.priority.all' },
+  { value: 3, labelKey: 'search.priority.high' },
+  { value: 2, labelKey: 'search.priority.medium' },
+  { value: 1, labelKey: 'search.priority.low' },
+  { value: 0, labelKey: 'search.priority.none' },
 ];
 
 function getPriorityBorderColor(priority: Priority): string {
@@ -70,20 +74,22 @@ function SearchInputHeader({
   readonly onClear: () => void;
   readonly onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
 }) {
+  const { t } = useI18n();
+
   return (
     <div className="flex items-center gap-2.5 border-b border-[var(--border-subtle)] px-4 py-3 focus-within:ring-2 focus-within:ring-inset focus-within:ring-[var(--accent-ring)]">
       <Search className="h-4 w-4 shrink-0 text-[var(--accent-cobalt)]" />
       <Input
         variant="bare"
         type="search"
-        aria-label="搜索任务"
+        aria-label={t('search.inputAriaLabel')}
         enterKeyHint="search"
         autoFocus={autoFocus}
         data-testid="search-input"
         value={query}
         onChange={(e) => onQueryChange(e.target.value)}
         onKeyDown={onKeyDown}
-        placeholder="搜索任务标题、备注、子任务、#标签或清单…"
+        placeholder={t('search.placeholder')}
         className="text-[14px]"
       />
       <AnimatePresence>
@@ -91,7 +97,7 @@ function SearchInputHeader({
           <m.button
             key="search-clear"
             type="button"
-            aria-label="清空搜索"
+            aria-label={t('search.clearAriaLabel')}
             initial={{ opacity: 0, scale: 0.7 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.7 }}
@@ -126,6 +132,9 @@ function SearchFilterBar({
   readonly onStatusChange: (next: SearchStatusFilter) => void;
   readonly onPriorityChange: (next: SearchPriorityFilter) => void;
 }) {
+  const { t } = useI18n();
+  const countSuffix = t(resultCount === 1 ? 'search.resultSingular' : 'search.resultPlural');
+
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3 py-2">
       <div className="flex flex-wrap items-center gap-1.5">
@@ -151,7 +160,7 @@ function SearchFilterBar({
                   className="pointer-events-none absolute inset-0 rounded-[var(--radius-pill)] bg-[var(--accent-subtle)]"
                 />
               ) : null}
-              <span className="relative z-10">{item.label}</span>
+              <span className="relative z-10">{t(item.labelKey)}</span>
             </button>
           );
         })}
@@ -180,14 +189,15 @@ function SearchFilterBar({
                   className="pointer-events-none absolute inset-0 rounded-[var(--radius-pill)] bg-[var(--accent-subtle)]"
                 />
               ) : null}
-              <span className="relative z-10">{item.label}</span>
+              <span className="relative z-10">{t(item.labelKey)}</span>
             </button>
           );
         })}
       </div>
 
       <span className="tabular-readout text-[11px] font-medium text-[var(--text-muted)]">
-        <RollingNumber value={resultCount} /> 条结果
+        <RollingNumber value={resultCount} />
+        {countSuffix}
       </span>
     </div>
   );
@@ -287,7 +297,20 @@ function SearchResultRow({
   );
 }
 
+function SearchEmptyState() {
+  const { t } = useI18n();
+  return (
+    <div className="flex flex-col items-center justify-center px-4 py-12 text-center">
+      <p className="text-[13px] font-medium text-[var(--text-secondary)]">
+        {t('search.emptyTitle')}
+      </p>
+      <p className="mt-1 text-[12px] text-[var(--text-muted)]">{t('search.emptyDesc')}</p>
+    </div>
+  );
+}
+
 export function SearchPanel({ autoFocus = false, isMobile = false, onClose }: SearchPanelProps) {
+  const { locale, t } = useI18n();
   const resolvedTheme = useAppStore((state) => state.resolvedTheme);
   const { openSmartView, openList } = useAppNavigation();
 
@@ -300,7 +323,7 @@ export function SearchPanel({ autoFocus = false, isMobile = false, onClose }: Se
   const lists = useLiveQuery(() => repos.listLists(), [], []);
   const tags = useLiveQuery(() => repos.listTags(), [], []);
 
-  const results = searchLocalTasks(tasks, lists, tags, query, statusFilter, priorityFilter);
+  const results = searchLocalTasks(tasks, lists, tags, query, statusFilter, priorityFilter, locale);
   const clampedIndex = results.length === 0 ? -1 : Math.min(activeIndex, results.length - 1);
 
   const jumpToResult = (item: SearchResultItem) => {
@@ -332,7 +355,7 @@ export function SearchPanel({ autoFocus = false, isMobile = false, onClose }: Se
   return (
     <search
       data-testid="search-panel"
-      aria-label="任务搜索"
+      aria-label={t('search.panelAriaLabel')}
       className="flex h-full flex-col bg-[var(--bg-elevated)]"
     >
       <SearchInputHeader
@@ -363,12 +386,7 @@ export function SearchPanel({ autoFocus = false, isMobile = false, onClose }: Se
 
       <ScrollShadowContainer shadowSize="sm">
         {results.length === 0 ? (
-          <div className="flex flex-col items-center justify-center px-4 py-12 text-center">
-            <p className="text-[13px] font-medium text-[var(--text-secondary)]">未找到匹配的任务</p>
-            <p className="mt-1 text-[12px] text-[var(--text-muted)]">
-              支持按标题、备注、子任务、标签或清单名称即时检索
-            </p>
-          </div>
+          <SearchEmptyState />
         ) : (
           results.map((item, idx) => (
             <SearchResultRow

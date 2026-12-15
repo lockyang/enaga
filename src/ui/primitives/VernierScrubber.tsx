@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent, ReactNode } from 'react';
+import { useI18n } from '../../i18n';
 import { useVernierController } from './useVernierController';
 import type { VernierVariant } from './vernierCanvas';
 
@@ -89,6 +90,30 @@ function VernierStage(props: VernierStageProps) {
   );
 }
 
+function VernierFeaturedReadout({
+  formatted,
+  label,
+}: {
+  formatted: string;
+  label?: string | undefined;
+}) {
+  return (
+    <div className="pointer-events-none relative z-10 flex flex-col items-center pt-4">
+      <span
+        data-testid="vernier-readout"
+        className="tabular-readout text-[30px] leading-none font-semibold tracking-[-0.02em] text-[var(--text-primary)]"
+      >
+        {formatted}
+      </span>
+      {label ? (
+        <span className="mt-2 text-[10px] leading-none font-semibold tracking-[0.22em] text-[var(--text-muted)] uppercase">
+          {label}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
 export function VernierScrubber({
   value,
   min = 0,
@@ -106,6 +131,7 @@ export function VernierScrubber({
   className = '',
   testId,
 }: VernierScrubberProps) {
+  const { t } = useI18n();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const width = useContainerWidth(containerRef);
@@ -135,7 +161,7 @@ export function VernierScrubber({
       canvasRef={canvasRef}
       height={resolvedHeight}
       variant={variant}
-      ariaLabel={label ?? '精密刻度选择器'}
+      ariaLabel={label ?? t('ui.vernierDefaultLabel')}
       min={min}
       max={max}
       value={ctrl.displayReadout}
@@ -145,19 +171,7 @@ export function VernierScrubber({
       onKeyDown={ctrl.onKeyDown}
     >
       {variant === 'featured' ? (
-        <div className="pointer-events-none relative z-10 flex flex-col items-center pt-4">
-          <span
-            data-testid="vernier-readout"
-            className="tabular-readout text-[30px] leading-none font-semibold tracking-[-0.02em] text-[var(--text-primary)]"
-          >
-            {formatted}
-          </span>
-          {label ? (
-            <span className="mt-2 text-[10px] leading-none font-semibold tracking-[0.22em] text-[var(--text-muted)] uppercase">
-              {label}
-            </span>
-          ) : null}
-        </div>
+        <VernierFeaturedReadout formatted={formatted} label={label} />
       ) : null}
     </VernierStage>
   );

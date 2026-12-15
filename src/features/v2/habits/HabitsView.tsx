@@ -3,6 +3,7 @@ import { Archive, ChevronRight, PanelLeft, Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { HabitEntity, HabitLogEntity } from '../../../core/types';
 import { repos } from '../../../db/singleton';
+import { useI18n } from '../../../i18n';
 import { RollingNumber } from '../../../ui/motion/RollingNumber';
 import { ScrollShadowContainer } from '../../../ui/primitives/ScrollShadowContainer';
 import { ContextualTipBar } from '../../onboarding/ContextualTipBar';
@@ -32,6 +33,7 @@ function HabitsHeader({
   readonly isMobile: boolean;
   readonly onCreateHabit: () => void;
 }) {
+  const { t } = useI18n();
   const actions = (
     <div className="flex shrink-0 items-center gap-2">
       <div className="flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-sidebar)] px-2 py-1">
@@ -48,7 +50,7 @@ function HabitsHeader({
         className="group inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-sm)] bg-[var(--accent-cobalt)] px-3 text-[12px] font-medium text-[var(--accent-on-primary)] transition-[background-color,transform] duration-[var(--dur-fast)] ease-[var(--ease-spring)] hover:bg-[var(--accent-cobalt-hover)] active:scale-95"
       >
         <Plus className="h-3.5 w-3.5 transition-transform duration-[var(--dur-normal)] ease-[var(--ease-spring)] group-hover:rotate-90" />
-        <span>新建习惯</span>
+        <span>{t('habits.create')}</span>
       </button>
     </div>
   );
@@ -56,7 +58,9 @@ function HabitsHeader({
   if (isMobile) {
     return (
       <div className="flex shrink-0 items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-sidebar)] px-4 py-2">
-        <span className="text-[12px] font-medium text-[var(--text-secondary)]">今日完成</span>
+        <span className="text-[12px] font-medium text-[var(--text-secondary)]">
+          {t('habits.todayCompleted')}
+        </span>
         {actions}
       </div>
     );
@@ -70,14 +74,14 @@ function HabitsHeader({
             type="button"
             data-testid="sidebar-toggle"
             onClick={onToggleSidebar}
-            aria-label="切换导航栏"
+            aria-label={t('habits.toggleSidebar')}
             className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
           >
             <PanelLeft className="h-4 w-4" />
           </button>
         )}
         <h1 className="truncate text-[18px] leading-6 font-semibold tracking-[-0.02em] text-[var(--text-primary)] md:text-[20px] md:leading-7">
-          习惯打卡
+          {t('habits.title')}
         </h1>
       </div>
 
@@ -93,6 +97,7 @@ function ArchivedHabitsSection({
   readonly archivedHabits: readonly HabitEntity[];
   readonly onEdit: (habit: HabitEntity) => void;
 }) {
+  const { t } = useI18n();
   const [expanded, setExpanded] = useState(false);
   if (archivedHabits.length === 0) return null;
 
@@ -111,7 +116,7 @@ function ArchivedHabitsSection({
           className="h-3.5 w-3.5"
         />
         <Archive className="h-3.5 w-3.5" />
-        <span>已归档习惯</span>
+        <span>{t('habits.archived')}</span>
         <span className="tabular-readout">({archivedHabits.length})</span>
       </button>
 
@@ -132,7 +137,7 @@ function ArchivedHabitsSection({
                   onClick={() => onEdit(habit)}
                   className="rounded-[var(--radius-xs)] px-2 py-1 text-[11px] font-medium text-[var(--accent-cobalt)] transition-transform active:scale-95 hover:bg-[var(--accent-subtle)]"
                 >
-                  管理
+                  {t('habits.manage')}
                 </button>
               </div>
             ))}
@@ -156,13 +161,14 @@ function HabitsListBody({
   readonly todayLogByHabitId: ReadonlyMap<string, HabitLogEntity>;
   readonly onEdit: (habit: HabitEntity) => void;
 }) {
+  const { t } = useI18n();
   if (activeHabits.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center gap-2 rounded-[var(--radius-md)] border border-[var(--border-subtle)] px-4 py-10 text-center">
-        <p className="text-[14px] font-medium text-[var(--text-primary)]">暂无活跃习惯</p>
-        <p className="text-[12px] text-[var(--text-muted)]">
-          点击右上角「新建习惯」开始记录每日打卡与连续天数。
+        <p className="text-[14px] font-medium text-[var(--text-primary)]">
+          {t('habits.emptyTitle')}
         </p>
+        <p className="text-[12px] text-[var(--text-muted)]">{t('habits.emptyHint')}</p>
       </div>
     );
   }
@@ -187,6 +193,7 @@ export function HabitsView({
   onToggleSidebar,
   isMobile = false,
 }: HabitsViewProps) {
+  const { t } = useI18n();
   const allHabits = useLiveQuery(() => repos.listHabits(true), [], []);
   const logs = useLiveQuery(() => repos.listHabitLogs(), [], []);
   const todayIso = useTodayIso();
@@ -221,7 +228,7 @@ export function HabitsView({
   return (
     <section
       data-testid="v2-habits-view"
-      aria-label="习惯打卡视图"
+      aria-label={t('habits.viewAria')}
       className="flex h-full min-h-0 flex-1 flex-col bg-[var(--bg-canvas)]"
     >
       <HabitsHeader

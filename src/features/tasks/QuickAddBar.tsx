@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Input } from '../../components/ui/input';
 import { DEFAULT_PM_THRESHOLD_HOUR, type ListEntity, type TagEntity } from '../../core/types';
 import type { SmartViewType } from '../../db/repositories';
+import { useI18n } from '../../i18n';
 import { isImeComposing } from '../../lib/ime';
 import { useAppStore } from '../../state/appStore';
 import { SPRING_SNAPPY } from '../../ui/motion/presets';
@@ -86,12 +87,14 @@ function useSyncedQuickAddDraft(
 }
 
 function ClipboardScanButton() {
+  const { t } = useI18n();
+  const label = t('quickAdd.scanClipboard');
   return (
     <button
       type="button"
       data-testid="desktop-clipboard-btn"
-      aria-label="识别剪贴板日程"
-      title="识别剪贴板日程"
+      aria-label={label}
+      title={label}
       onClick={() => void triggerInteractiveClipboardScan(false)}
       className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--radius-xs)] text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
     >
@@ -117,6 +120,7 @@ function QuickAddInputRow({
   readonly onSubmit: () => void;
   readonly onSelectExample: (text: string) => void;
 }) {
+  const { t } = useI18n();
   return (
     <div className="group flex items-center gap-2 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 transition-[border-color,box-shadow] duration-[var(--dur-instant)] focus-within:border-[var(--accent-cobalt)] focus-within:ring-2 focus-within:ring-[var(--accent-ring)]">
       <Plus className="h-4 w-4 shrink-0 text-[var(--accent-cobalt)] transition-transform duration-[var(--dur-normal)] ease-[var(--ease-spring)] group-focus-within:scale-110 group-focus-within:rotate-90" />
@@ -124,7 +128,7 @@ function QuickAddInputRow({
         ref={resolvedRef}
         variant="bare"
         type="text"
-        aria-label="快速添加任务"
+        aria-label={t('quickAdd.inputAria')}
         enterKeyHint="done"
         data-testid="quick-add-input"
         value={value}
@@ -135,14 +139,14 @@ function QuickAddInputRow({
             onSubmit();
           }
         }}
-        placeholder="添加任务，例如：明天 15:00 交周报，或 周一 3. 周二6.30 +pm"
+        placeholder={t('quickAdd.desktopPlaceholder')}
         className="text-[14px]"
       />
       <QuickAddSyntaxPopover onSelectExample={onSelectExample} />
       <ClipboardScanButton />
       <QuickAddSubmitButton
         visible={Boolean(value.trim())}
-        label={isBatch ? `添加 ${batchCount} 条` : '添加'}
+        label={isBatch ? t('quickAdd.submitBatch', { count: batchCount }) : t('quickAdd.submit')}
         onSubmit={onSubmit}
       />
     </div>

@@ -11,79 +11,92 @@ import {
   Timer,
 } from 'lucide-react';
 import { Button } from '../../components/ui/button';
+import { useI18n, type TranslationKey } from '../../i18n';
 import type { SettingsTabId } from '../../state/appStore';
 import {
-  DESKTOP_SHORTCUTS,
-  MOBILE_GESTURES,
-  NLP_SYNTAX_GROUPS,
-  QUICK_TRY_EXAMPLES,
+  getDesktopShortcuts,
+  getMobileGestures,
+  getNlpSyntaxGroups,
+  getQuickTryExamples,
 } from './onboardingContent';
 
-const V2_OVERVIEW_ITEMS = [
+const V2_OVERVIEW_ITEMS: readonly {
+  readonly id: string;
+  readonly titleKey: TranslationKey;
+  readonly descKey: TranslationKey;
+  readonly icon: typeof CalendarDays;
+}[] = [
   {
     id: 'calendar',
-    title: '日历视图',
-    desc: '月/周/日时间轴，拖入未排期任务与缩放时长',
+    titleKey: 'guide.quickstart.v2.calendar.title',
+    descKey: 'guide.quickstart.v2.calendar.desc',
     icon: CalendarDays,
   },
   {
     id: 'eisenhower',
-    title: '四象限',
-    desc: '重要 × 紧急自动归类，跨象限拖拽改属性',
+    titleKey: 'guide.quickstart.v2.eisenhower.title',
+    descKey: 'guide.quickstart.v2.eisenhower.desc',
     icon: LayoutGrid,
   },
-  { id: 'pomodoro', title: '番茄专注', desc: '25/5 倒计时与正计时、环境白噪音与统计', icon: Timer },
+  {
+    id: 'pomodoro',
+    titleKey: 'guide.quickstart.v2.pomodoro.title',
+    descKey: 'guide.quickstart.v2.pomodoro.desc',
+    icon: Timer,
+  },
   {
     id: 'habits',
-    title: '习惯打卡',
-    desc: '每日一键打卡、连续天数（Streak）与热力图',
+    titleKey: 'guide.quickstart.v2.habits.title',
+    descKey: 'guide.quickstart.v2.habits.desc',
     icon: Flame,
   },
-] as const;
+];
+
+const QUICKSTART_STEPS: readonly {
+  readonly labelKey: TranslationKey;
+  readonly textKey: TranslationKey;
+}[] = [
+  { labelKey: 'guide.quickstart.step1Label', textKey: 'guide.quickstart.step1Text' },
+  { labelKey: 'guide.quickstart.step2Label', textKey: 'guide.quickstart.step2Text' },
+  { labelKey: 'guide.quickstart.step3Label', textKey: 'guide.quickstart.step3Text' },
+];
 
 export function QuickstartTabContent({
   onTryExample,
 }: {
   readonly onTryExample: (input: string) => void;
 }) {
+  const { locale, t } = useI18n();
+  const examples = getQuickTryExamples(locale);
+
   return (
     <div className="space-y-5">
       <section className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">
-        <h3 className="text-[13px] font-semibold text-[var(--text-primary)]">三步上手核心工作流</h3>
+        <h3 className="text-[13px] font-semibold text-[var(--text-primary)]">
+          {t('guide.quickstart.workflowTitle')}
+        </h3>
         <ol className="mt-2.5 space-y-2 text-[12px] text-[var(--text-secondary)]">
-          <li className="flex items-start gap-2">
-            <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--accent-cobalt)]" />
-            <span>
-              <strong className="font-medium text-[var(--text-primary)]">快速记录：</strong>
-              输入任务时直接写上时间、标签与优先级，点击实时解析标签可取消某项识别。
-            </span>
-          </li>
-          <li className="flex items-start gap-2">
-            <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--accent-cobalt)]" />
-            <span>
-              <strong className="font-medium text-[var(--text-primary)]">整理与拆解：</strong>
-              选中任务可在右侧/底部面板添加子任务、Markdown 备注、重复规则与提醒。
-            </span>
-          </li>
-          <li className="flex items-start gap-2">
-            <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--accent-cobalt)]" />
-            <span>
-              <strong className="font-medium text-[var(--text-primary)]">
-                离线优先 + 云同步：
-              </strong>
-              所有修改 5ms 内落盘本地 IndexedDB，连接 Google Drive 后在多端间自动合并同步。
-            </span>
-          </li>
+          {QUICKSTART_STEPS.map((step) => (
+            <li key={step.labelKey} className="flex items-start gap-2">
+              <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--accent-cobalt)]" />
+              <span>
+                <strong className="font-medium text-[var(--text-primary)]">
+                  {t(step.labelKey)}
+                </strong>
+                {t(step.textKey)}
+              </span>
+            </li>
+          ))}
         </ol>
       </section>
 
       <section>
         <div className="mb-2 flex items-center gap-1.5 text-[12px] font-medium text-[var(--text-secondary)]">
           <Sparkles className="h-3.5 w-3.5 text-[var(--accent-cobalt)]" />
-          <span>点击下方示例填入快速添加栏</span>
+          <span>{t('guide.quickstart.examplesHeading')}</span>
         </div>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {QUICK_TRY_EXAMPLES.map((item) => (
+          {examples.map((item) => (
             <button
               key={item.id}
               type="button"
@@ -106,7 +119,7 @@ export function QuickstartTabContent({
 
       <section>
         <h3 className="mb-2 text-[12px] font-medium text-[var(--text-secondary)]">
-          四大扩展效率视图
+          {t('guide.quickstart.v2Heading')}
         </h3>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {V2_OVERVIEW_ITEMS.map((item) => {
@@ -119,9 +132,11 @@ export function QuickstartTabContent({
                 <Icon className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-cobalt)]" />
                 <div className="min-w-0">
                   <div className="text-[12px] font-medium text-[var(--text-primary)]">
-                    {item.title}
+                    {t(item.titleKey)}
                   </div>
-                  <div className="mt-0.5 text-[11px] text-[var(--text-secondary)]">{item.desc}</div>
+                  <div className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+                    {t(item.descKey)}
+                  </div>
                 </div>
               </div>
             );
@@ -139,9 +154,12 @@ export function SmartInputTabContent({
   readonly onTryExample: (input: string) => void;
   readonly onOpenSettingsTab: (tab: SettingsTabId) => void;
 }) {
+  const { locale, t } = useI18n();
+  const syntaxGroups = getNlpSyntaxGroups(locale);
+
   return (
     <div className="space-y-4">
-      {NLP_SYNTAX_GROUPS.map((group) => (
+      {syntaxGroups.map((group) => (
         <section
           key={group.id}
           className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5"
@@ -168,7 +186,7 @@ export function SmartInputTabContent({
                   onClick={() => onTryExample(item.example)}
                   className="h-7 shrink-0 font-mono text-[11px]"
                 >
-                  试用：{item.example}
+                  {t('guide.smartInput.tryExample', { example: item.example })}
                 </Button>
               </div>
             ))}
@@ -181,12 +199,10 @@ export function SmartInputTabContent({
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5 text-[13px] font-medium text-[var(--text-primary)]">
               <ClipboardPaste className="h-4 w-4 shrink-0 text-[var(--accent-cobalt)]" />
-              <span>剪贴板智能日程识别 &amp; 下午阈值</span>
+              <span>{t('guide.smartInput.clipboardTitle')}</span>
             </div>
             <p className="mt-1 text-[12px] text-[var(--text-secondary)]">
-              复制聊天里的日程文本（如「周五下午3点开会」或「周一 3. 周二
-              6.30」）回到应用，或点击输入框旁的剪贴板图标即可自动拆条；可在设置中调整纯数字时间（如
-              3 点）的自动归午阈值。
+              {t('guide.smartInput.clipboardDesc')}
             </p>
           </div>
           <Button
@@ -196,7 +212,7 @@ export function SmartInputTabContent({
             onClick={() => onOpenSettingsTab('appearance')}
             className="h-7 shrink-0 text-[12px]"
           >
-            前往外观与输入设置
+            {t('guide.smartInput.openAppearanceSettings')}
           </Button>
         </div>
       </section>
@@ -205,14 +221,18 @@ export function SmartInputTabContent({
 }
 
 export function ShortcutsGesturesTabContent() {
+  const { locale, t } = useI18n();
+  const shortcuts = getDesktopShortcuts(locale);
+  const gestures = getMobileGestures(locale);
+
   return (
     <div className="space-y-5">
       <section className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">
         <h3 className="mb-2.5 text-[13px] font-semibold text-[var(--text-primary)]">
-          桌面端快捷键
+          {t('guide.shortcuts.desktopTitle')}
         </h3>
         <div className="divide-y divide-[var(--border-subtle)]">
-          {DESKTOP_SHORTCUTS.map((item) => (
+          {shortcuts.map((item) => (
             <div
               key={item.action}
               className="flex flex-wrap items-center justify-between gap-2 py-2 first:pt-0 last:pb-0"
@@ -240,10 +260,10 @@ export function ShortcutsGesturesTabContent() {
 
       <section className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">
         <h3 className="mb-2.5 text-[13px] font-semibold text-[var(--text-primary)]">
-          移动端 / iOS 单手手势
+          {t('guide.shortcuts.mobileTitle')}
         </h3>
         <div className="space-y-2.5">
-          {MOBILE_GESTURES.map((gesture) => (
+          {gestures.map((gesture) => (
             <div
               key={gesture.title}
               className="border-b border-[var(--border-subtle)] pb-2 last:border-b-0 last:pb-0"
@@ -267,6 +287,8 @@ export function SyncPwaTabContent({
 }: {
   readonly onOpenSettingsTab: (tab: SettingsTabId) => void;
 }) {
+  const { t } = useI18n();
+
   return (
     <div className="space-y-4">
       <section className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">
@@ -274,12 +296,10 @@ export function SyncPwaTabContent({
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--text-primary)]">
               <Cloud className="h-4 w-4 shrink-0 text-[var(--accent-cobalt)]" />
-              <span>Google Drive 个人云主存储</span>
+              <span>{t('guide.syncPwa.driveTitle')}</span>
             </div>
             <p className="mt-1 text-[12px] text-[var(--text-secondary)]">
-              数据 100% 存储在你自己的 Google Drive
-              专属文件夹（Enaga/），仅申请最小权限（drive.file），支持字段级冲突合并、近 7
-              天滚动快照与备注冲突恢复箱。
+              {t('guide.syncPwa.driveDesc')}
             </p>
           </div>
           <Button
@@ -290,7 +310,7 @@ export function SyncPwaTabContent({
             onClick={() => onOpenSettingsTab('sync')}
             className="h-7 shrink-0 text-[12px]"
           >
-            前往配置 Google Drive
+            {t('guide.syncPwa.openSyncBtn')}
           </Button>
         </div>
       </section>
@@ -300,11 +320,10 @@ export function SyncPwaTabContent({
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--text-primary)]">
               <Bell className="h-4 w-4 shrink-0 text-[var(--accent-cobalt)]" />
-              <span>提醒与 Web Push 通知</span>
+              <span>{t('guide.syncPwa.pushTitle')}</span>
             </div>
             <p className="mt-1 text-[12px] text-[var(--text-secondary)]">
-              支持单任务相对提醒（提前 0 / 5 / 15 / 60 分钟）、全局默认提醒与勿扰时段；配合已安装的
-              PWA 可接收离线/后台到期推送。
+              {t('guide.syncPwa.pushDesc')}
             </p>
           </div>
           <Button
@@ -315,7 +334,7 @@ export function SyncPwaTabContent({
             onClick={() => onOpenSettingsTab('notifications')}
             className="h-7 shrink-0 text-[12px]"
           >
-            前往配置推送提醒
+            {t('guide.syncPwa.openPushBtn')}
           </Button>
         </div>
       </section>
@@ -323,23 +342,23 @@ export function SyncPwaTabContent({
       <section className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">
         <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--text-primary)]">
           <Smartphone className="h-4 w-4 shrink-0 text-[var(--accent-cobalt)]" />
-          <span>安装为独立桌面 / iOS 应用（PWA）</span>
+          <span>{t('guide.syncPwa.pwaTitle')}</span>
         </div>
         <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           <div className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-sidebar)] p-2.5">
-            <div className="text-[12px] font-medium text-[var(--text-primary)]">macOS 桌面端</div>
+            <div className="text-[12px] font-medium text-[var(--text-primary)]">
+              {t('guide.syncPwa.macosTitle')}
+            </div>
             <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
-              在 Chrome / Edge 点击地址栏右侧「安装」图标，或在 Safari 选择「文件 →
-              添加到程序坞」，即可作为独立窗口离线运行。
+              {t('guide.syncPwa.macosDesc')}
             </p>
           </div>
           <div className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-sidebar)] p-2.5">
             <div className="text-[12px] font-medium text-[var(--text-primary)]">
-              iPhone / iPad（Safari）
+              {t('guide.syncPwa.iosTitle')}
             </div>
             <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
-              使用 Safari 打开后点击底部「分享」按钮，选择「添加到主屏幕」，以全屏独立 PWA
-              模式获得流畅手势与后台推送支持。
+              {t('guide.syncPwa.iosDesc')}
             </p>
           </div>
         </div>

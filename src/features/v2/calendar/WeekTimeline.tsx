@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { getLunarCalendarCellLabel } from '../../../core/lunar';
+import { useI18n } from '../../../i18n';
 import {
   HOUR_HEIGHT_PX,
   TimelineAllDayCell,
@@ -49,13 +50,14 @@ function WeekStickyHeader({
   onSelectTask,
   onOpenDay,
 }: WeekStickyHeaderProps) {
+  const { locale, t } = useI18n();
   return (
     <div className="sticky top-0 z-30 flex flex-col bg-[var(--bg-canvas)]">
       <div className="flex border-b border-[var(--border-subtle)] bg-[var(--bg-sidebar)]">
         <div className="sticky left-0 z-10 w-12 shrink-0 border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] sm:w-14" />
         <div className="grid flex-1 grid-cols-7">
           {days.map((dateIso) => {
-            const { weekdayLabel, dayNumber } = formatDayColumnHeader(dateIso);
+            const { weekdayLabel, dayNumber } = formatDayColumnHeader(dateIso, locale);
             const isToday = dateIso === todayIso;
             const lunarLabel = showLunar ? getLunarCalendarCellLabel(dateIso) : null;
             const isAccented =
@@ -101,7 +103,7 @@ function WeekStickyHeader({
 
       <div className="flex border-b border-[var(--border-default)] bg-[var(--bg-canvas)]">
         <div className="sticky left-0 z-10 flex w-12 shrink-0 items-center justify-end border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] pr-2 text-[10px] font-medium text-[var(--text-muted)] sm:w-14 sm:pr-2.5">
-          全天
+          {t('calendar.timeline.allDay')}
         </div>
         <div className="grid flex-1 grid-cols-7">
           {days.map((dateIso) => (

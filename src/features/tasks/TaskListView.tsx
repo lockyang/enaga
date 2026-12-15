@@ -26,6 +26,7 @@ import {
 } from '../../core/types';
 import type { SmartViewType } from '../../db/repositories';
 import { db, repos } from '../../db/singleton';
+import { useI18n } from '../../i18n';
 import { useAppStore } from '../../state/appStore';
 import { syncController } from '../../sync/syncRuntime';
 import { PullToSyncIndicator } from '../../ui/gestures/PullToSyncIndicator';
@@ -63,10 +64,14 @@ function ArchiveControlsBar({
   onSelectYear: (year: number) => void;
   onLoad: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Select value={String(selectedYear)} onValueChange={(value) => onSelectYear(Number(value))}>
-        <SelectTrigger aria-label="选择归档年份" className="tabular-readout w-24 text-[12px]">
+        <SelectTrigger
+          aria-label={t('tasks.archive.yearAria')}
+          className="tabular-readout w-24 text-[12px]"
+        >
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -86,7 +91,7 @@ function ArchiveControlsBar({
         className="tabular-readout text-[12px]"
       >
         <Archive className="h-3.5 w-3.5 text-[var(--accent-cobalt)]" />
-        加载历史归档 ({selectedYear})
+        {t('tasks.archive.loadBtn', { year: selectedYear })}
       </Button>
     </div>
   );
@@ -103,6 +108,7 @@ function CompletedArchiveSection({
   selectedTaskId: string | null;
   onSelectTask: (id: string) => void;
 }) {
+  const { t } = useI18n();
   const [currentYear] = useState(() => new Date().getFullYear());
   const [selectedYear, setSelectedYear] = useState(currentYear);
   const [showSkeleton, setShowSkeleton] = useState(false);
@@ -117,7 +123,7 @@ function CompletedArchiveSection({
       const loaded = await syncController.loadArchiveYear(selectedYear);
       setArchivedByYear((prev) => ({ ...prev, [selectedYear]: loaded }));
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : '加载归档失败');
+      setErrorMsg(err instanceof Error ? err.message : t('tasks.archive.loadFailed'));
     } finally {
       if (timerRef.current !== null) window.clearTimeout(timerRef.current);
       setShowSkeleton(false);
@@ -145,7 +151,7 @@ function CompletedArchiveSection({
               exit={{ opacity: 0 }}
               transition={{ duration: 0.14, ease: EASE_ENTER }}
               className="mt-3 space-y-2"
-              aria-label="加载历史归档中"
+              aria-label={t('tasks.archive.loadingAria')}
             >
               <div className="h-9 animate-pulse rounded-[var(--radius-sm)] bg-[var(--bg-skeleton)]" />
               <div className="h-9 animate-pulse rounded-[var(--radius-sm)] bg-[var(--bg-skeleton)]" />
@@ -184,6 +190,7 @@ function CompletedArchiveSection({
 const EMPTY_TASKS: TaskEntity[] = [];
 
 function useTaskListState(sortByOverride: TaskSortBy) {
+  const { locale } = useI18n();
   const activeView = useAppStore((s) => s.activeView);
   const activeListId = useAppStore((s) => s.activeListId);
   const activeTagId = useAppStore((s) => s.activeTagId);
@@ -198,14 +205,19 @@ function useTaskListState(sortByOverride: TaskSortBy) {
 
   const { groups, flatTasks } = useMemo(
     () =>
-      buildTaskGroups(allTasks, lists, {
-        activeView,
-        activeListId,
-        activeTagId,
-        todayIso,
-        showOverdueInToday: settings?.showOverdueInToday ?? true,
-        sortBy: effectiveSortBy,
-      }),
+      buildTaskGroups(
+        allTasks,
+        lists,
+        {
+          activeView,
+          activeListId,
+          activeTagId,
+          todayIso,
+          showOverdueInToday: settings?.showOverdueInToday ?? true,
+          sortBy: effectiveSortBy,
+        },
+        locale,
+      ),
     [
       activeListId,
       activeTagId,
@@ -213,6 +225,7 @@ function useTaskListState(sortByOverride: TaskSortBy) {
       allTasks,
       effectiveSortBy,
       lists,
+      locale,
       settings?.showOverdueInToday,
       todayIso,
     ],
@@ -334,6 +347,7 @@ export function TaskListView({
   quickAddInputRef,
   onVisibleTasksChange,
 }: TaskListViewProps) {
+  const { locale } = useI18n();
   const resolvedTheme = useAppStore((s) => s.resolvedTheme);
   const [sortByOverride, setSortByOverride] = useState<TaskSortBy>('manual');
   const state = useTaskListState(sortByOverride);
@@ -354,7 +368,7 @@ export function TaskListView({
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-[var(--bg-canvas)]">
       <TaskListHeader
-        title={getViewTitle(state, state.lists, state.tags)}
+        title={getViewTitle(state, state.lists, state.tags, locale)}
         activeCount={state.flatTasks.length}
         sortBy={state.effectiveSortBy}
         showSort={effectiveView !== 'completed' && effectiveView !== 'trash'}

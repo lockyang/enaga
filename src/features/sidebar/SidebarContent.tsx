@@ -12,6 +12,7 @@ import {
 import { useState, type MouseEvent } from 'react';
 import type { FolderEntity, ListEntity, TagEntity } from '../../core/types';
 import { db, repos } from '../../db/singleton';
+import { useI18n, type TranslationKey } from '../../i18n';
 import { prefetchModal, prefetchSection } from '../../router/routePrefetch';
 import { useAppNavigation } from '../../router/useAppNavigation';
 import { useAppStore, type AppSection } from '../../state/appStore';
@@ -87,6 +88,7 @@ function SidebarFooterActions({
   readonly onOpenGuide: () => void;
   readonly onOpenSettings: () => void;
 }) {
+  const { t } = useI18n();
   const resolvedTheme = useAppStore((state) => state.resolvedTheme);
 
   const handleToggleTheme = (event: MouseEvent<HTMLButtonElement>) => {
@@ -99,11 +101,13 @@ function SidebarFooterActions({
         type="button"
         data-testid="sidebar-theme-toggle"
         onClick={handleToggleTheme}
-        aria-label={resolvedTheme === 'dark' ? '切换为浅色主题' : '切换为深色主题'}
+        aria-label={
+          resolvedTheme === 'dark' ? t('app.sidebarSwitchToLight') : t('app.sidebarSwitchToDark')
+        }
         className="inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-sm)] px-2 text-[12px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
       >
         {resolvedTheme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-        <span>{resolvedTheme === 'dark' ? '浅色' : '深色'}</span>
+        <span>{resolvedTheme === 'dark' ? t('app.lightShort') : t('app.darkShort')}</span>
       </button>
 
       <div className="flex items-center gap-0.5">
@@ -113,11 +117,11 @@ function SidebarFooterActions({
           onPointerEnter={() => prefetchModal('guide')}
           onTouchStart={() => prefetchModal('guide')}
           onClick={onOpenGuide}
-          aria-label="打开使用指南"
+          aria-label={t('app.openGuide')}
           className="inline-flex h-8 items-center gap-1 rounded-[var(--radius-sm)] px-2 text-[12px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
         >
           <HelpCircle className="h-4 w-4" />
-          <span>指南</span>
+          <span>{t('app.guideShort')}</span>
         </button>
 
         <button
@@ -126,11 +130,11 @@ function SidebarFooterActions({
           onPointerEnter={() => prefetchModal('settings')}
           onTouchStart={() => prefetchModal('settings')}
           onClick={onOpenSettings}
-          aria-label="打开设置"
+          aria-label={t('app.openSettings')}
           className="inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-sm)] px-2 text-[12px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
         >
           <Settings className="h-4 w-4" />
-          <span>设置</span>
+          <span>{t('app.settings')}</span>
           {conflictCount > 0 ? (
             <span className="tabular-readout rounded-[var(--radius-pill)] bg-[var(--priority-high-bg)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--status-danger)]">
               {conflictCount}
@@ -144,16 +148,17 @@ function SidebarFooterActions({
 
 const V2_NAV_ITEMS: ReadonlyArray<{
   id: Exclude<AppSection, 'tasks'>;
-  label: string;
+  labelKey: TranslationKey;
   icon: typeof LayoutGrid;
 }> = [
-  { id: 'eisenhower', label: '四象限', icon: LayoutGrid },
-  { id: 'calendar', label: '日历', icon: CalendarDays },
-  { id: 'pomodoro', label: '番茄专注', icon: Timer },
-  { id: 'habits', label: '习惯打卡', icon: Flame },
+  { id: 'eisenhower', labelKey: 'nav.eisenhower', icon: LayoutGrid },
+  { id: 'calendar', labelKey: 'nav.calendar', icon: CalendarDays },
+  { id: 'pomodoro', labelKey: 'nav.pomodoro', icon: Timer },
+  { id: 'habits', labelKey: 'nav.habits', icon: Flame },
 ];
 
 function SidebarV2Section({ onNavigate }: { readonly onNavigate?: (() => void) | undefined }) {
+  const { t } = useI18n();
   const { route, openSection } = useAppNavigation();
 
   const handleSelect = (section: Exclude<AppSection, 'tasks'>) => {
@@ -162,8 +167,13 @@ function SidebarV2Section({ onNavigate }: { readonly onNavigate?: (() => void) |
   };
 
   return (
-    <section aria-label="效率视图" className="mt-3 border-t border-[var(--border-subtle)] pt-2.5">
-      <div className="mb-1 px-2 text-[11px] font-medium text-[var(--text-muted)]">视图</div>
+    <section
+      aria-label={t('nav.productivityViewsAria')}
+      className="mt-3 border-t border-[var(--border-subtle)] pt-2.5"
+    >
+      <div className="mb-1 px-2 text-[11px] font-medium text-[var(--text-muted)]">
+        {t('nav.views')}
+      </div>
       <div className="flex flex-col gap-0.5">
         {V2_NAV_ITEMS.map((item) => {
           const Icon = item.icon;
@@ -183,7 +193,7 @@ function SidebarV2Section({ onNavigate }: { readonly onNavigate?: (() => void) |
               }`}
             >
               <Icon className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">{item.label}</span>
+              <span className="truncate">{t(item.labelKey)}</span>
             </button>
           );
         })}
@@ -204,6 +214,7 @@ function SidebarBrandHeader() {
 }
 
 function SidebarLegalFooter() {
+  const { t } = useI18n();
   return (
     <div className="mt-2 flex items-center gap-2 px-2 pt-1 text-[11px] text-[var(--text-muted)]">
       <span>Enaga</span>
@@ -212,20 +223,20 @@ function SidebarLegalFooter() {
         href="/privacy"
         target="_blank"
         rel="noopener noreferrer"
-        title="Privacy Policy"
+        title={t('app.privacyPolicy')}
         className="hover:text-[var(--text-primary)] hover:underline"
       >
-        隐私政策
+        {t('app.privacyPolicy')}
       </a>
       <span aria-hidden="true">·</span>
       <a
         href="/terms"
         target="_blank"
         rel="noopener noreferrer"
-        title="Terms of Service"
+        title={t('app.termsOfService')}
         className="hover:text-[var(--text-primary)] hover:underline"
       >
-        服务条款
+        {t('app.termsOfService')}
       </a>
     </div>
   );

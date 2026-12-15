@@ -5,6 +5,7 @@ import { memo, useEffect, useRef, useState } from 'react';
 import type { TagEntity, TaskEntity } from '../../core/types';
 import type { SmartViewType } from '../../db/repositories';
 import { repos } from '../../db/singleton';
+import { useI18n } from '../../i18n';
 import { syncController } from '../../sync/syncRuntime';
 import { SwipeableTaskRow } from '../../ui/gestures/SwipeableTaskRow';
 import { AnimatedStrikethrough } from '../../ui/motion/AnimatedStrikethrough';
@@ -40,9 +41,10 @@ function TaskMetaBadges({
   todayIso: string;
   isCompleted: boolean;
 }) {
+  const { locale, t } = useI18n();
   const activeSubtasks = task.subtasks.filter((s) => s.deletedAt === null);
   const doneSubtasks = activeSubtasks.filter((s) => s.completed).length;
-  const due = formatRelativeDue(task.dueDate, task.dueTime, todayIso);
+  const due = formatRelativeDue(task.dueDate, task.dueTime, todayIso, locale);
   const dueColorClass =
     due.tone === 'overdue'
       ? 'text-[var(--date-overdue)]'
@@ -80,10 +82,10 @@ function TaskMetaBadges({
           {task.repeatRule.calendar === 'LUNAR' && (
             <span
               data-testid="task-lunar-badge"
-              title={formatRepeatSummary(task.repeatRule)}
+              title={formatRepeatSummary(task.repeatRule, locale)}
               className="rounded-[var(--radius-xs)] bg-[var(--accent-subtle)] px-1 text-[10px] leading-4 font-medium text-[var(--accent-cobalt)]"
             >
-              农
+              {t('tasks.row.lunarBadge')}
             </span>
           )}
         </span>
@@ -99,6 +101,7 @@ function TaskMetaBadges({
 }
 
 function TrashRowActions({ taskId }: { taskId: string }) {
+  const { t } = useI18n();
   return (
     <div className="flex shrink-0 items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
       <button
@@ -109,7 +112,7 @@ function TrashRowActions({ taskId }: { taskId: string }) {
         className="inline-flex items-center gap-1 rounded-[var(--radius-xs)] border border-[var(--border-default)] px-2 py-1 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
       >
         <RotateCcw className="h-3 w-3" />
-        恢复
+        {t('tasks.trash.restore')}
       </button>
       <button
         type="button"
@@ -119,7 +122,7 @@ function TrashRowActions({ taskId }: { taskId: string }) {
         className="inline-flex items-center gap-1 rounded-[var(--radius-xs)] border border-[var(--border-default)] px-2 py-1 text-[11px] font-medium text-[var(--status-danger)] hover:bg-[var(--bg-hover)]"
       >
         <Trash2 className="h-3 w-3" />
-        彻底删除
+        {t('tasks.trash.purge')}
       </button>
     </div>
   );
@@ -207,6 +210,7 @@ function TaskRowInner({
   onSelect: (taskId: string) => void;
   onToggleCheck: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <div
       onClick={() => onSelect(task.id)}
@@ -226,7 +230,7 @@ function TaskRowInner({
       {sortableEnabled && (
         <button
           type="button"
-          aria-label="拖拽排序"
+          aria-label={t('tasks.row.dragAria')}
           data-drag-handle="true"
           onClick={(e) => e.stopPropagation()}
           {...dragAttributes}

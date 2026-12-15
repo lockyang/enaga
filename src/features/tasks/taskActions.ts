@@ -3,6 +3,7 @@ import type { TaskEntity } from '../../core/types';
 import { db } from '../../db/singleton';
 import { repos } from '../../db/singleton';
 import { allocateWriteStamp } from '../../db/taskRepository';
+import { t } from '../../i18n';
 import { useAppStore } from '../../state/appStore';
 import { syncController } from '../../sync/syncRuntime';
 
@@ -51,8 +52,10 @@ export async function completeTaskWithRepeatAndUndo(task: TaskEntity): Promise<v
     });
     syncController.notifyLocalChange();
     useAppStore.getState().showToast({
-      message: spawnedId ? `已完成「${task.title}」，已生成下期` : `已完成「${task.title}」`,
-      undoLabel: '撤销',
+      message: spawnedId
+        ? t('tasks.toast.completedWithNext', { title: task.title })
+        : t('tasks.toast.completed', { title: task.title }),
+      undoLabel: t('tasks.toast.undo'),
       onUndo: () => {
         void undoRepeatCompletion(task, spawnedId);
       },
@@ -63,8 +66,8 @@ export async function completeTaskWithRepeatAndUndo(task: TaskEntity): Promise<v
   await repos.toggleTaskComplete(task.id, true);
   syncController.notifyLocalChange();
   useAppStore.getState().showToast({
-    message: `已完成「${task.title}」`,
-    undoLabel: '撤销',
+    message: t('tasks.toast.completed', { title: task.title }),
+    undoLabel: t('tasks.toast.undo'),
     onUndo: () => {
       void repos.toggleTaskComplete(task.id, false).then(() => {
         syncController.notifyLocalChange();
@@ -81,8 +84,8 @@ export async function softDeleteTaskWithUndo(task: TaskEntity): Promise<void> {
   }
   syncController.notifyLocalChange();
   store.showToast({
-    message: `已移入垃圾桶「${task.title}」`,
-    undoLabel: '撤销',
+    message: t('tasks.toast.movedToTrash', { title: task.title }),
+    undoLabel: t('tasks.toast.undo'),
     onUndo: () => {
       void repos.restoreTask(task.id).then(() => {
         syncController.notifyLocalChange();
@@ -131,8 +134,8 @@ export async function postponeOverdueToToday(
   const previousSnapshots = overdueTasks.map((t) => ({ id: t.id, dueDate: t.dueDate }));
   await applyBatchDueDates(overdueTasks.map((t) => ({ id: t.id, dueDate: todayIso })));
   useAppStore.getState().showToast({
-    message: `已将 ${overdueTasks.length} 项过期任务顺延到今天`,
-    undoLabel: '撤销',
+    message: t('tasks.toast.postponedOverdue', { count: overdueTasks.length }),
+    undoLabel: t('tasks.toast.undo'),
     onUndo: () => {
       void applyBatchDueDates(previousSnapshots);
     },

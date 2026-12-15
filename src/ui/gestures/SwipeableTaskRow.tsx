@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MouseEvent, PointerEvent, ReactNode } from 'react';
 import { damp } from '../../core/damp';
+import { useI18n } from '../../i18n';
 
 export interface SwipeableTaskRowProps {
   children: ReactNode;
@@ -267,11 +268,14 @@ export function SwipeableTaskRow({
   onRescheduleToday,
   onDelete,
   enabled = true,
-  rescheduleLabel = '今天',
-  deleteLabel = '删除',
+  rescheduleLabel,
+  deleteLabel,
   className = '',
   testId,
 }: SwipeableTaskRowProps) {
+  const { t } = useI18n();
+  const resolvedRescheduleLabel = rescheduleLabel ?? t('gesture.swipeToday');
+  const resolvedDeleteLabel = deleteLabel ?? t('common.delete');
   const [isOpen, setIsOpen] = useState(false);
   const [actionsVisible, setActionsVisible] = useState(false);
   const { foregroundRef, trackRef, ensureRaf, snapTo } = useSwipePhysics((open) => {
@@ -309,8 +313,8 @@ export function SwipeableTaskRow({
       <SwipeActionsZone
         isOpen={isOpen}
         actionsVisible={actionsVisible}
-        rescheduleLabel={rescheduleLabel}
-        deleteLabel={deleteLabel}
+        rescheduleLabel={resolvedRescheduleLabel}
+        deleteLabel={resolvedDeleteLabel}
         onReschedule={() => {
           snapTo(false);
           onRescheduleToday();

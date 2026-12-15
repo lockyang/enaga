@@ -1,6 +1,7 @@
 import { m } from 'motion/react';
 import type { MouseEvent, PointerEvent } from 'react';
 import type { Priority } from '../../core/types';
+import { useI18n } from '../../i18n';
 import { CompletionBurst } from '../motion/CompletionBurst';
 import { SPRING_CHECK } from '../motion/presets';
 
@@ -37,6 +38,7 @@ export function PriorityCheckbox({
   testId,
   stopPropagation = true,
 }: PriorityCheckboxProps) {
+  const { t } = useI18n();
   const tokens = PRIORITY_TOKENS[priority];
 
   const handlePointerDown = (event: PointerEvent<HTMLButtonElement>) => {
@@ -59,7 +61,7 @@ export function PriorityCheckbox({
       type="button"
       role="checkbox"
       aria-checked={checked}
-      aria-label={ariaLabel ?? (checked ? '标记为未完成' : '标记为已完成')}
+      aria-label={ariaLabel ?? (checked ? t('ui.markIncomplete') : t('ui.markComplete'))}
       disabled={disabled}
       data-testid={testId}
       onPointerDown={handlePointerDown}

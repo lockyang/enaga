@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { m } from 'motion/react';
 import type { SmartViewType } from '../../db/taskRepository';
+import { useI18n, type TranslationKey } from '../../i18n';
 import { useAppNavigation } from '../../router/useAppNavigation';
 import { SPRING_SNAPPY } from '../../ui/motion/presets';
 import { RollingNumber } from '../../ui/motion/RollingNumber';
@@ -16,18 +17,18 @@ import type { SidebarCounts } from './sidebarCounts';
 
 interface SmartListMeta {
   readonly id: SmartViewType;
-  readonly label: string;
+  readonly labelKey: TranslationKey;
   readonly icon: LucideIcon;
   readonly showZero: boolean;
 }
 
 const SMART_LIST_ITEMS: readonly SmartListMeta[] = [
-  { id: 'inbox', label: '收集箱', icon: Inbox, showZero: true },
-  { id: 'today', label: '今天', icon: Calendar, showZero: true },
-  { id: 'next7', label: '最近 7 天', icon: CalendarDays, showZero: true },
-  { id: 'all', label: '全部', icon: Layers, showZero: true },
-  { id: 'completed', label: '已完成', icon: CheckCircle2, showZero: false },
-  { id: 'trash', label: '垃圾桶', icon: Trash2, showZero: false },
+  { id: 'inbox', labelKey: 'nav.inbox', icon: Inbox, showZero: true },
+  { id: 'today', labelKey: 'nav.today', icon: Calendar, showZero: true },
+  { id: 'next7', labelKey: 'nav.next7', icon: CalendarDays, showZero: true },
+  { id: 'all', labelKey: 'nav.all', icon: Layers, showZero: true },
+  { id: 'completed', labelKey: 'nav.completed', icon: CheckCircle2, showZero: false },
+  { id: 'trash', labelKey: 'nav.trash', icon: Trash2, showZero: false },
 ];
 
 interface SidebarSmartListsProps {
@@ -36,6 +37,7 @@ interface SidebarSmartListsProps {
 }
 
 export function SidebarSmartLists({ counts, onSelect }: SidebarSmartListsProps) {
+  const { t } = useI18n();
   const { route, openSmartView } = useAppNavigation();
 
   const handleSelect = (view: SmartViewType) => {
@@ -44,7 +46,7 @@ export function SidebarSmartLists({ counts, onSelect }: SidebarSmartListsProps) 
   };
 
   return (
-    <nav aria-label="智能清单" className="flex flex-col gap-0.5">
+    <nav aria-label={t('nav.smartListsAria')} className="flex flex-col gap-0.5">
       {SMART_LIST_ITEMS.map((item) => {
         const Icon = item.icon;
         const isActive =
@@ -85,7 +87,7 @@ export function SidebarSmartLists({ counts, onSelect }: SidebarSmartListsProps) 
                     : 'h-4 w-4 shrink-0 text-[var(--text-muted)] transition-transform duration-[var(--dur-fast)] ease-[var(--ease-spring)] group-hover:scale-110'
                 }
               />
-              <span className="truncate">{item.label}</span>
+              <span className="truncate">{t(item.labelKey)}</span>
             </span>
 
             {showCount ? (

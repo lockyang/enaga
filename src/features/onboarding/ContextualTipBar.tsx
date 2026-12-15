@@ -1,6 +1,7 @@
 import { X } from 'lucide-react';
+import { useI18n } from '../../i18n';
 import { useAppStore } from '../../state/appStore';
-import { V2_VIEW_TIPS } from './onboardingContent';
+import { getContextualTip } from './onboardingContent';
 import type { OnboardingTipId } from './onboardingStorage';
 
 interface ContextualTipBarProps {
@@ -8,13 +9,14 @@ interface ContextualTipBarProps {
 }
 
 export function ContextualTipBar({ tipId }: ContextualTipBarProps) {
+  const { locale, t } = useI18n();
   const dismissed = useAppStore((s) => s.onboarding.dismissed[tipId]);
   const dismissOnboardingTip = useAppStore((s) => s.dismissOnboardingTip);
   const openGuide = useAppStore((s) => s.openGuide);
 
   if (dismissed) return null;
 
-  const meta = V2_VIEW_TIPS[tipId];
+  const meta = getContextualTip(tipId, locale);
 
   return (
     <div
@@ -35,12 +37,12 @@ export function ContextualTipBar({ tipId }: ContextualTipBarProps) {
           onClick={() => openGuide(meta.guideTab)}
           className="rounded-[var(--radius-xs)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--accent-cobalt)] transition-colors hover:bg-[var(--accent-subtle)]"
         >
-          了解更多
+          {t('onboarding.tip.learnMore')}
         </button>
         <button
           type="button"
           data-testid={`dismiss-tip-${tipId}`}
-          aria-label="关闭提示"
+          aria-label={t('onboarding.tip.dismissAria')}
           onClick={() => dismissOnboardingTip(tipId)}
           className="inline-flex h-6 w-6 items-center justify-center rounded-[var(--radius-xs)] text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
         >

@@ -9,6 +9,7 @@ import {
   SelectValue,
 } from '../../../components/ui/select';
 import type { HabitEntity, HabitLogEntity } from '../../../core/types';
+import { useI18n, type ResolvedLocale, type TranslationKey } from '../../../i18n';
 import { EASE_ENTER, SPRING_TACTILE } from '../../../ui/motion/presets';
 import { RollingNumber } from '../../../ui/motion/RollingNumber';
 import { buildHeatmapCells, getUtcWeekday, type HeatmapCell } from './habitLogic';
@@ -21,7 +22,30 @@ interface HabitHeatmapProps {
   readonly onSelectHabitId: (habitId: string | null) => void;
 }
 
-const WEEKDAY_HEADERS = ['一', '二', '三', '四', '五', '六', '日'] as const;
+const WEEKDAY_HEADER_KEYS: readonly TranslationKey[] = [
+  'habits.weekday.mon',
+  'habits.weekday.tue',
+  'habits.weekday.wed',
+  'habits.weekday.thu',
+  'habits.weekday.fri',
+  'habits.weekday.sat',
+  'habits.weekday.sun',
+];
+
+const MONTH_SHORT_EN = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+] as const;
 
 function getHeatmapCellStyle(level: HeatmapCell['level']): CSSProperties {
   switch (level) {
@@ -52,11 +76,14 @@ function shiftAnchorIso(iso: string, mode: 'month' | 'year', delta: number): str
   return `${y}-${m}-${d}`;
 }
 
-function formatPeriodLabel(iso: string, mode: 'month' | 'year'): string {
+function formatPeriodLabel(iso: string, mode: 'month' | 'year', locale: ResolvedLocale): string {
   const parts = iso.split('-').map(Number);
   const year = parts[0] ?? 2026;
   const month = parts[1] ?? 1;
-  return mode === 'month' ? `${year}年${month}月` : `${year}年`;
+  if (locale === 'zh-CN') {
+    return mode === 'month' ? `${year}年${month}月` : `${year}年`;
+  }
+  return mode === 'month' ? `${MONTH_SHORT_EN[month - 1] ?? month} ${year}` : String(year);
 }
 
 function buildYearColumns(cells: readonly HeatmapCell[]): Array<Array<HeatmapCell | null>> {
@@ -83,14 +110,15 @@ function MonthHeatmapGrid({
   readonly cells: readonly HeatmapCell[];
   readonly todayIso: string;
 }) {
+  const { t } = useI18n();
   const firstCell = cells[0];
   const leadingEmpty = firstCell ? (getUtcWeekday(firstCell.date) + 6) % 7 : 0;
 
   return (
     <div className="flex flex-col gap-1.5">
       <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-medium text-[var(--text-muted)]">
-        {WEEKDAY_HEADERS.map((label) => (
-          <span key={label}>{label}</span>
+        {WEEKDAY_HEADER_KEYS.map((key) => (
+          <span key={key}>{t(key)}</span>
         ))}
       </div>
       <div className="grid grid-cols-7 gap-1.5">
@@ -101,13 +129,18 @@ function MonthHeatmapGrid({
           const dayNum = Number(cell.date.slice(8, 10));
           const isToday = cell.date === todayIso;
           const hasFill = cell.level >= 2;
+          const tooltip =
+            t('habits.heatmap.cellDone', { date: cell.date, done: cell.doneCount }) +
+            (cell.skippedCount > 0
+              ? t('habits.heatmap.cellSkipped', { skipped: cell.skippedCount })
+              : '');
           return (
             <div
               key={cell.date}
               data-testid={`heatmap-cell-${cell.date}`}
               data-date={cell.date}
               data-level={cell.level}
-              title={`${cell.date} · 完成 ${cell.doneCount} 次${cell.skippedCount > 0 ? ` · 跳过 ${cell.skippedCount} 次` : ''}`}
+              title={tooltip}
               style={getHeatmapCellStyle(cell.level)}
               className={`relative flex h-8 items-center justify-center rounded-[var(--radius-xs)] border text-[11px] font-medium transition-[background-color,border-color,transform] duration-[var(--dur-fast)] ease-[var(--ease-spring)] hover:z-10 hover:scale-110 ${
                 isToday ? 'border-[var(--accent-cobalt)]' : 'border-[var(--border-subtle)]'
@@ -135,6 +168,7 @@ function YearHeatmapGrid({
   readonly cells: readonly HeatmapCell[];
   readonly todayIso: string;
 }) {
+  const { t } = useI18n();
   const columns = useMemo(() => buildYearColumns(cells), [cells]);
 
   return (
@@ -149,7 +183,12 @@ function YearHeatmapGrid({
                   data-testid={`heatmap-cell-${cell.date}`}
                   data-date={cell.date}
                   data-level={cell.level}
-                  title={`${cell.date} · 完成 ${cell.doneCount} 次${cell.skippedCount > 0 ? ` · 跳过 ${cell.skippedCount} 次` : ''}`}
+                  title={
+                    t('habits.heatmap.cellDone', { date: cell.date, done: cell.doneCount }) +
+                    (cell.skippedCount > 0
+                      ? t('habits.heatmap.cellSkipped', { skipped: cell.skippedCount })
+                      : '')
+                  }
                   style={getHeatmapCellStyle(cell.level)}
                   className={`h-3 w-3 rounded-[2px] border transition-[background-color,border-color,transform] duration-[var(--dur-fast)] ease-[var(--ease-spring)] hover:z-10 hover:scale-125 ${
                     cell.date === todayIso
@@ -179,19 +218,20 @@ function HeatmapHabitFilter({
   readonly selectedHabitId: string | null;
   readonly onSelectHabitId: (habitId: string | null) => void;
 }) {
+  const { t } = useI18n();
   return (
     <Select
       value={selectedHabitId ?? ALL_HABITS_VALUE}
       onValueChange={(value) => onSelectHabitId(value === ALL_HABITS_VALUE ? null : value)}
     >
       <SelectTrigger
-        aria-label="筛选热力图习惯"
+        aria-label={t('habits.heatmap.filterAria')}
         className="h-7 w-auto min-w-[112px] border-[var(--border-subtle)] px-2 text-[12px]"
       >
         <SelectValue />
       </SelectTrigger>
       <SelectContent align="end">
-        <SelectItem value={ALL_HABITS_VALUE}>全部习惯</SelectItem>
+        <SelectItem value={ALL_HABITS_VALUE}>{t('habits.heatmap.allHabits')}</SelectItem>
         {habits.map((h) => (
           <SelectItem key={h.id} value={h.id}>
             {h.name}
@@ -209,12 +249,13 @@ function HeatmapModeToggle({
   readonly mode: 'month' | 'year';
   readonly onChangeMode: (mode: 'month' | 'year') => void;
 }) {
+  const { t } = useI18n();
   return (
     <div className="inline-flex rounded-[var(--radius-sm)] bg-[var(--bg-input)] p-0.5">
       {(
         [
-          { id: 'month', label: '月度' },
-          { id: 'year', label: '年度' },
+          { id: 'month', label: t('habits.heatmap.modeMonth') },
+          { id: 'year', label: t('habits.heatmap.modeYear') },
         ] as const
       ).map((opt) => {
         const active = mode === opt.id;
@@ -267,6 +308,7 @@ function HeatmapToolbar({
   readonly onResetToday: () => void;
   readonly onSelectHabitId: (habitId: string | null) => void;
 }) {
+  const { locale, t } = useI18n();
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="flex items-center gap-2">
@@ -275,7 +317,9 @@ function HeatmapToolbar({
         <div className="flex items-center gap-1">
           <button
             type="button"
-            aria-label={mode === 'month' ? '上一月' : '上一年'}
+            aria-label={
+              mode === 'month' ? t('habits.heatmap.prevMonth') : t('habits.heatmap.prevYear')
+            }
             onClick={() => onShiftPeriod(-1)}
             className="inline-flex h-7 w-7 items-center justify-center rounded-[var(--radius-xs)] text-[var(--text-secondary)] transition-[background-color,color,transform] duration-[var(--dur-instant)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] active:scale-90"
           >
@@ -284,14 +328,16 @@ function HeatmapToolbar({
           <button
             type="button"
             onClick={onResetToday}
-            title="回到当前"
+            title={t('habits.heatmap.resetToday')}
             className="tabular-readout rounded-[var(--radius-xs)] px-2 py-1 text-[12px] font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-hover)]"
           >
-            {formatPeriodLabel(viewAnchorIso, mode)}
+            {formatPeriodLabel(viewAnchorIso, mode, locale)}
           </button>
           <button
             type="button"
-            aria-label={mode === 'month' ? '下一月' : '下一年'}
+            aria-label={
+              mode === 'month' ? t('habits.heatmap.nextMonth') : t('habits.heatmap.nextYear')
+            }
             onClick={() => onShiftPeriod(1)}
             disabled={
               mode === 'month'
@@ -321,6 +367,7 @@ export function HabitHeatmap({
   selectedHabitId,
   onSelectHabitId,
 }: HabitHeatmapProps) {
+  const { t } = useI18n();
   const [mode, setMode] = useState<'month' | 'year'>('month');
   const [viewAnchorIso, setViewAnchorIso] = useState(anchorIso);
 
@@ -347,7 +394,7 @@ export function HabitHeatmap({
   return (
     <section
       data-testid="habit-heatmap"
-      aria-label="习惯打卡热力图"
+      aria-label={t('habits.heatmap.ariaLabel')}
       className="flex flex-col gap-3 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5"
     >
       <HeatmapToolbar
@@ -378,21 +425,21 @@ export function HabitHeatmap({
       <div className="flex items-center justify-between border-t border-[var(--border-subtle)] pt-2 text-[11px] text-[var(--text-secondary)]">
         <div className="flex items-center gap-3">
           <span>
-            打卡次数{' '}
+            {t('habits.heatmap.totalDone')}{' '}
             <strong className="tabular-readout font-semibold text-[var(--text-primary)]">
               <RollingNumber value={summary.totalDone} />
             </strong>
           </span>
           <span>
-            活跃天数{' '}
+            {t('habits.heatmap.activeDays')}{' '}
             <strong className="tabular-readout font-semibold text-[var(--text-primary)]">
               <RollingNumber value={summary.activeDays} />
             </strong>
           </span>
         </div>
 
-        <div className="flex items-center gap-1" aria-label="热力图强度图例">
-          <span className="text-[var(--text-muted)]">少</span>
+        <div className="flex items-center gap-1" aria-label={t('habits.heatmap.legendAria')}>
+          <span className="text-[var(--text-muted)]">{t('habits.heatmap.legendLess')}</span>
           {([0, 1, 2, 3, 4] as const).map((lvl) => (
             <span
               key={lvl}
@@ -400,7 +447,7 @@ export function HabitHeatmap({
               className="inline-block h-2.5 w-2.5 rounded-[2px] border border-[var(--border-subtle)]"
             />
           ))}
-          <span className="text-[var(--text-muted)]">多</span>
+          <span className="text-[var(--text-muted)]">{t('habits.heatmap.legendMore')}</span>
         </div>
       </div>
     </section>

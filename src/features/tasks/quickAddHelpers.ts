@@ -4,6 +4,7 @@ import { parseQuickAddInput, type MeridiemMode } from '../../core/nlp';
 import { INBOX_LIST_ID, type ListEntity, type TagEntity, type TaskEntity } from '../../core/types';
 import { repos } from '../../db/singleton';
 import type { SmartViewType } from '../../db/repositories';
+import { t } from '../../i18n';
 import { syncController } from '../../sync/syncRuntime';
 import { DEFAULT_PRESET_COLOR } from '../../ui/palette';
 
@@ -172,18 +173,19 @@ export function showBatchCreatedToast(
   const title = created[0]?.title ?? '';
   if (created.length >= 2) {
     showToast({
-      message: fromClipboard
-        ? `已从剪贴板创建 ${created.length} 条「${title}」`
-        : `已创建 ${created.length} 条「${title}」`,
-      undoLabel: '撤销',
+      message: t(
+        fromClipboard ? 'quickAdd.toast.batchFromClipboard' : 'quickAdd.toast.batchCreated',
+        { count: created.length, title },
+      ),
+      undoLabel: t('tasks.toast.undo'),
       onUndo: () => void softDeleteTasksWithSync(ids),
     });
     return;
   }
   if (fromClipboard) {
     showToast({
-      message: `已从剪贴板创建「${title}」`,
-      undoLabel: '撤销',
+      message: t('quickAdd.toast.singleFromClipboard', { title }),
+      undoLabel: t('tasks.toast.undo'),
       onUndo: () => void softDeleteTasksWithSync(ids),
     });
   }
@@ -215,7 +217,7 @@ export async function executeQuickAddSubmission(params: {
   if (!params.rawInput.trim()) return;
   if (params.batch.needsTitle && !params.batch.batchTitle.trim()) {
     params.batch.batchTitleRef.current?.focus();
-    params.showToast({ message: '请先补充任务名称' });
+    params.showToast({ message: t('quickAdd.toast.needTitle') });
     return;
   }
   const opts = {

@@ -16,6 +16,7 @@ export default defineConfig({
       use: {
         browserName: 'chromium',
         viewport: { width: 1440, height: 900 },
+        locale: 'zh-CN',
       },
     },
     {
@@ -25,6 +26,7 @@ export default defineConfig({
         viewport: { width: 393, height: 852 },
         hasTouch: true,
         isMobile: true,
+        locale: 'zh-CN',
       },
     },
   ],

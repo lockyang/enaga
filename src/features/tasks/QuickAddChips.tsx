@@ -1,6 +1,7 @@
 import { X } from 'lucide-react';
 import { AnimatePresence, m } from 'motion/react';
 import type { NlpChip, NlpChipKind } from '../../core/nlp';
+import { useI18n } from '../../i18n';
 import { SPRING_SNAPPY } from '../../ui/motion/presets';
 import { resolvePaletteColor } from '../../ui/palette';
 import type { QuickAddSuggestions } from './quickAddHelpers';
@@ -15,15 +16,22 @@ function getChipClassName(kind: NlpChipKind, label: string): string {
     return 'bg-[var(--accent-subtle)] text-[var(--accent-cobalt)]';
   }
   if (kind === 'priority') {
-    if (label.includes('高')) return 'bg-[var(--priority-high-bg)] text-[var(--priority-high)]';
-    if (label.includes('中')) return 'bg-[var(--priority-medium-bg)] text-[var(--priority-medium)]';
-    if (label.includes('低')) return 'bg-[var(--priority-low-bg)] text-[var(--priority-low)]';
+    if (label.includes('高') || label.toLowerCase().includes('high')) {
+      return 'bg-[var(--priority-high-bg)] text-[var(--priority-high)]';
+    }
+    if (label.includes('中') || label.toLowerCase().includes('medium')) {
+      return 'bg-[var(--priority-medium-bg)] text-[var(--priority-medium)]';
+    }
+    if (label.includes('低') || label.toLowerCase().includes('low')) {
+      return 'bg-[var(--priority-low-bg)] text-[var(--priority-low)]';
+    }
     return 'bg-[var(--priority-none-bg)] text-[var(--text-secondary)]';
   }
   return 'bg-[var(--bg-hover)] text-[var(--text-secondary)]';
 }
 
 export function QuickAddChips({ chips, onDismissChip }: QuickAddChipsProps) {
+  const { t } = useI18n();
   if (chips.length === 0) return null;
 
   return (
@@ -52,7 +60,7 @@ export function QuickAddChips({ chips, onDismissChip }: QuickAddChipsProps) {
             <button
               type="button"
               onClick={() => onDismissChip(chip.id)}
-              aria-label={`取消识别 ${chip.rawText}`}
+              aria-label={t('quickAdd.dismissChipAria', { raw: chip.rawText })}
               className="ml-0.5 inline-flex h-3.5 w-3.5 items-center justify-center rounded-full opacity-70 transition-[opacity,transform] duration-[var(--dur-fast)] ease-[var(--ease-spring)] hover:rotate-90 hover:opacity-100 active:scale-90"
             >
               <X className="h-2.5 w-2.5" />

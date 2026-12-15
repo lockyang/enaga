@@ -12,6 +12,7 @@ import {
   normalizeReminders,
 } from '../../core/reminders';
 import { repos } from '../../db/singleton';
+import { t, useI18n, type TranslationKey } from '../../i18n';
 import {
   type PushChannelConfig,
   type PushSupportInfo,
@@ -38,28 +39,53 @@ const getTz = () => {
 };
 
 type Feedback = { kind: 'test' | 'ok' | 'err'; text: string };
-type ChannelDraft = {
-  barkEnabled: boolean;
-  barkUrl: string;
-  webhookEnabled: boolean;
-  webhookUrl: string;
+type ChannelDraft = Pick<
+  PushChannelConfig,
+  'barkEnabled' | 'barkUrl' | 'webhookEnabled' | 'webhookUrl'
+>;
+const PRESET_KEYS = new Map<number, TranslationKey>([
+  [0, 'push.preset.0'],
+  [5, 'push.preset.5'],
+  [15, 'push.preset.15'],
+  [30, 'push.preset.30'],
+  [60, 'push.preset.60'],
+  [1440, 'push.preset.1440'],
+]);
+const FB_STYLES: Record<Feedback['kind'], { id: string; cls: string }> = {
+  test: {
+    id: 'push-test-result',
+    cls: 'rounded-[var(--radius-sm)] bg-[var(--accent-subtle)] px-3 py-2 text-[12px] text-[var(--accent-cobalt)]',
+  },
+  err: {
+    id: 'push-error-message',
+    cls: 'rounded-[var(--radius-sm)] bg-[var(--priority-high-bg)] px-3 py-2 text-[12px] text-[var(--status-danger)]',
+  },
+  ok: { id: 'push-status-message', cls: 'text-[12px] text-[var(--status-success)]' },
 };
 
 function formatTestResult(res: PushTestResult): string {
-  const web = res.webPushSent > 0 ? `Web Push ${res.webPushSent} 台成功` : 'Web Push 未发送';
-  const pruned = res.webPushPruned > 0 ? `（清理 ${res.webPushPruned} 个失效订阅）` : '';
-  const fmt = (ok: boolean | null) => (ok === null ? '未启用' : ok ? '成功' : '失败');
-  return `${web}${pruned} · Bark ${fmt(res.barkOk)} · Webhook ${fmt(res.webhookOk)}`;
+  const web =
+    res.webPushSent > 0
+      ? t('push.test.webSent', { count: res.webPushSent })
+      : t('push.test.webNone');
+  const pruned =
+    res.webPushPruned > 0 ? t('push.test.webPruned', { count: res.webPushPruned }) : '';
+  const fmt = (ok: boolean | null) =>
+    t(ok === null ? 'push.test.disabled' : ok ? 'push.test.ok' : 'push.test.failed');
+  return t('push.test.summary', {
+    web,
+    pruned,
+    bark: fmt(res.barkOk),
+    webhook: fmt(res.webhookOk),
+  });
 }
 
-function toDraft(cfg: PushChannelConfig): ChannelDraft {
-  return {
-    barkEnabled: cfg.barkEnabled,
-    barkUrl: cfg.barkUrl,
-    webhookEnabled: cfg.webhookEnabled,
-    webhookUrl: cfg.webhookUrl,
-  };
-}
+const toDraft = (cfg: PushChannelConfig): ChannelDraft => ({
+  barkEnabled: cfg.barkEnabled,
+  barkUrl: cfg.barkUrl,
+  webhookEnabled: cfg.webhookEnabled,
+  webhookUrl: cfg.webhookUrl,
+});
 
 function usePushRemote(auth: boolean) {
   const [cfg, setCfg] = useState<PushChannelConfig | null>(null);
@@ -135,13 +161,10 @@ function usePushActions(
         remote.setEndpoint(next ? await getCurrentDevicePushEndpoint() : null);
         remote.setSubCount(res.subscriptionCount);
         if (next) remote.setCfg((p) => (p ? { ...p, webPushEnabled: true } : p));
-        setFeedback({
-          kind: 'ok',
-          text: next ? '当前设备已开启 Web Push 通知' : '当前设备已取消 Web Push 订阅',
-        });
+        setFeedback({ kind: 'ok', text: t(next ? 'push.web.enabled' : 'push.web.disabled') });
         triggerPushReminderSync();
       },
-      '操作 Web Push 订阅失败',
+      t('push.web.error'),
     );
 
   const saveChannels = () =>
@@ -167,16 +190,16 @@ function usePushActions(
         });
         syncController.notifyLocalChange();
         triggerPushReminderSync();
-        setFeedback({ kind: 'ok', text: '推送通道与免打扰设置已保存' });
+        setFeedback({ kind: 'ok', text: t('push.channels.saved') });
       },
-      '保存推送设置失败',
+      t('push.channels.saveError'),
     );
 
   const sendTest = () =>
     void run(
       'test',
       async () => setFeedback({ kind: 'test', text: formatTestResult(await sendTestPush(auth)) }),
-      '发送测试推送失败',
+      t('push.test.error'),
     );
 
   return { busy, feedback, setFeedback, toggleWeb, saveChannels, sendTest };
@@ -246,6 +269,7 @@ function WebPushSection({
   support: PushSupportInfo;
   s: ReturnType<typeof usePushController>;
 }) {
+  const { t: translate } = useI18n();
   return (
     <section className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">
       <div className="flex items-start justify-between gap-3">
@@ -253,28 +277,28 @@ function WebPushSection({
           <div className="flex flex-wrap items-center gap-2">
             <Smartphone className="h-4 w-4 text-[var(--accent-cobalt)]" />
             <span className="text-[13px] font-medium text-[var(--text-primary)]">
-              Web Push 通知
+              {translate('push.web.title')}
             </span>
             <Badge
               variant={s.subCount > 0 ? 'accent' : 'secondary'}
               data-testid="push-device-count-badge"
               className="tabular-readout"
             >
-              已订阅 {s.subCount} 台设备
+              {translate('push.web.devices', { count: s.subCount })}
             </Badge>
             {s.pendingCount > 0 ? (
               <Badge variant="outline" className="tabular-readout">
-                待发 {s.pendingCount} 条
+                {translate('push.web.pending', { count: s.pendingCount })}
               </Badge>
             ) : null}
           </div>
           <p className="mt-1 text-[12px] text-[var(--text-secondary)]">
-            浏览器或 PWA 后台准时推送提醒，支持直接在通知上延后。
+            {translate('push.web.desc')}
           </p>
         </div>
         <Switch
           data-testid="push-web-toggle"
-          aria-label="开启本设备 Web Push 推送"
+          aria-label={translate('push.web.toggleAria')}
           checked={s.subscribed}
           disabled={s.busy === 'web' || !support.supported}
           onCheckedChange={s.toggleWeb}
@@ -286,18 +310,15 @@ function WebPushSection({
           className="mt-3 flex items-start gap-2 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--accent-subtle)] px-3 py-2 text-[12px] text-[var(--text-primary)]"
         >
           <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--accent-cobalt)]" />
-          <span>
-            iOS 需先点击 Safari 底部「分享 → 添加到主屏幕」安装后才支持 Web Push；下方 Bark
-            在浏览器即可直接使用。
-          </span>
+          <span>{translate('push.web.iosInstall')}</span>
         </div>
       ) : support.permission === 'denied' ? (
         <p className="mt-2 text-[12px] text-[var(--status-warning)]">
-          浏览器已拒绝通知权限，请在网站设置中重新允许通知。
+          {translate('push.web.denied')}
         </p>
       ) : !support.supported ? (
         <p className="mt-2 text-[12px] text-[var(--text-muted)]">
-          当前浏览器不支持 Web Push，可使用下方 Bark 或 Webhook 通道。
+          {translate('push.web.unsupported')}
         </p>
       ) : null}
     </section>
@@ -305,15 +326,19 @@ function WebPushSection({
 }
 
 function ReminderQuietSection({ s }: { s: ReturnType<typeof usePushController> }) {
+  const { t: translate } = useI18n();
   return (
     <section className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">
       <div className="flex items-center gap-2">
         <Bell className="h-4 w-4 text-[var(--accent-cobalt)]" />
-        <h3 className="text-[13px] font-medium text-[var(--text-primary)]">默认提前提醒</h3>
+        <h3 className="text-[13px] font-medium text-[var(--text-primary)]">
+          {translate('push.reminder.title')}
+        </h3>
       </div>
       <div className="mt-2.5 flex flex-wrap gap-1.5">
         {REMINDER_PRESETS.map((p) => {
           const on = s.offsets.includes(p.minutes);
+          const key = PRESET_KEYS.get(p.minutes);
           return (
             <Button
               key={p.minutes}
@@ -329,7 +354,7 @@ function ReminderQuietSection({ s }: { s: ReturnType<typeof usePushController> }
                   : 'text-[var(--text-secondary)]'
               }
             >
-              {p.shortLabel}
+              {key ? translate(key) : p.shortLabel}
             </Button>
           );
         })}
@@ -338,30 +363,30 @@ function ReminderQuietSection({ s }: { s: ReturnType<typeof usePushController> }
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-1.5 text-[13px] font-medium text-[var(--text-primary)]">
           <Clock className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
-          <span>免打扰时段</span>
+          <span>{translate('push.quiet.title')}</span>
         </div>
         <Switch
           data-testid="push-quiet-toggle"
-          aria-label="开启免打扰时段"
+          aria-label={translate('push.quiet.toggleAria')}
           checked={s.quietEnabled}
           onCheckedChange={s.toggleQuiet}
         />
       </div>
       <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[12px] text-[var(--text-secondary)]">
-        <span>开始</span>
+        <span>{translate('push.quiet.start')}</span>
         <Input
           type="time"
           data-testid="push-quiet-start"
-          aria-label="免打扰开始时间"
+          aria-label={translate('push.quiet.startAria')}
           value={s.quietStart}
           onChange={(e) => s.changeQuietTime('start', e.target.value)}
           className="tabular-readout w-28"
         />
-        <span>结束</span>
+        <span>{translate('push.quiet.end')}</span>
         <Input
           type="time"
           data-testid="push-quiet-end"
-          aria-label="免打扰结束时间"
+          aria-label={translate('push.quiet.endAria')}
           value={s.quietEnd}
           onChange={(e) => s.changeQuietTime('end', e.target.value)}
           className="tabular-readout w-28"
@@ -372,17 +397,18 @@ function ReminderQuietSection({ s }: { s: ReturnType<typeof usePushController> }
 }
 
 function ExternalChannelSection({ s }: { s: ReturnType<typeof usePushController> }) {
+  const { t: translate } = useI18n();
   const rows = [
     {
       key: 'bark' as const,
-      label: 'Bark 推送',
-      placeholder: 'https://api.day.app/你的Key',
+      label: translate('push.bark.label'),
+      placeholder: translate('push.bark.placeholder'),
       enabled: s.draft.barkEnabled,
       url: s.draft.barkUrl,
     },
     {
       key: 'webhook' as const,
-      label: 'Webhook 通知',
+      label: translate('push.webhook.label'),
       placeholder: 'https://example.com/webhook',
       enabled: s.draft.webhookEnabled,
       url: s.draft.webhookUrl,
@@ -392,7 +418,9 @@ function ExternalChannelSection({ s }: { s: ReturnType<typeof usePushController>
     <section className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">
       <div className="flex items-center gap-2">
         <Webhook className="h-4 w-4 text-[var(--accent-cobalt)]" />
-        <h3 className="text-[13px] font-medium text-[var(--text-primary)]">Bark / Webhook 通道</h3>
+        <h3 className="text-[13px] font-medium text-[var(--text-primary)]">
+          {translate('push.channels.title')}
+        </h3>
       </div>
       <div className="mt-3 flex flex-col gap-3">
         {rows.map((r) => (
@@ -401,14 +429,14 @@ function ExternalChannelSection({ s }: { s: ReturnType<typeof usePushController>
               <span className="text-[12px] font-medium text-[var(--text-primary)]">{r.label}</span>
               <Switch
                 data-testid={`push-${r.key}-toggle`}
-                aria-label={`开启 ${r.label}`}
+                aria-label={translate('push.channel.toggleAria', { label: r.label })}
                 checked={r.enabled}
                 onCheckedChange={(v) => s.setDraft((d) => ({ ...d, [`${r.key}Enabled`]: v }))}
               />
             </div>
             <Input
               data-testid={`push-${r.key}-url`}
-              aria-label={`${r.label}地址`}
+              aria-label={translate('push.channel.urlAria', { label: r.label })}
               placeholder={r.placeholder}
               value={r.url}
               onChange={(e) => s.setDraft((d) => ({ ...d, [`${r.key}Url`]: e.target.value }))}
@@ -425,7 +453,7 @@ function ExternalChannelSection({ s }: { s: ReturnType<typeof usePushController>
           onClick={s.saveChannels}
         >
           {s.busy === 'save' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-          <span>保存推送设置</span>
+          <span>{translate('push.channels.saveBtn')}</span>
         </Button>
         <Button
           type="button"
@@ -440,7 +468,7 @@ function ExternalChannelSection({ s }: { s: ReturnType<typeof usePushController>
           ) : (
             <Send className="h-3.5 w-3.5" />
           )}
-          <span>发送测试推送</span>
+          <span>{translate('push.channels.testBtn')}</span>
         </Button>
       </div>
     </section>
@@ -452,26 +480,15 @@ export function PushSettingsPanel() {
   const auth = syncState.status !== 'unauthenticated' && syncState.user !== null;
   const support = useMemo(() => detectPushSupport(), []);
   const s = usePushController(auth);
-  const fbClass =
-    s.feedback?.kind === 'test'
-      ? 'rounded-[var(--radius-sm)] bg-[var(--accent-subtle)] px-3 py-2 text-[12px] text-[var(--accent-cobalt)]'
-      : s.feedback?.kind === 'err'
-        ? 'rounded-[var(--radius-sm)] bg-[var(--priority-high-bg)] px-3 py-2 text-[12px] text-[var(--status-danger)]'
-        : 'text-[12px] text-[var(--status-success)]';
-  const fbTestId =
-    s.feedback?.kind === 'test'
-      ? 'push-test-result'
-      : s.feedback?.kind === 'err'
-        ? 'push-error-message'
-        : 'push-status-message';
+  const fbMeta = s.feedback ? FB_STYLES[s.feedback.kind] : null;
 
   return (
     <div data-testid="push-settings-panel" className="flex flex-col gap-4">
       <WebPushSection support={support} s={s} />
       <ReminderQuietSection s={s} />
       <ExternalChannelSection s={s} />
-      {s.feedback ? (
-        <p data-testid={fbTestId} className={fbClass}>
+      {s.feedback && fbMeta ? (
+        <p data-testid={fbMeta.id} className={fbMeta.cls}>
           {s.feedback.text}
         </p>
       ) : null}

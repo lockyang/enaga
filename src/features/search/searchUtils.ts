@@ -5,6 +5,7 @@ import {
   type TagEntity,
   type TaskEntity,
 } from '../../core/types';
+import { t, type ResolvedLocale } from '../../i18n';
 
 export type SearchStatusFilter = 'all' | 'active' | 'completed';
 export type SearchPriorityFilter = 'all' | Priority;
@@ -43,6 +44,7 @@ function scoreTaskMatch(
   listName: string,
   taskTags: readonly TagEntity[],
   terms: readonly string[],
+  locale?: ResolvedLocale,
 ): { score: number; matchedIn: string[] } | null {
   const titleLower = task.title.toLowerCase();
   const contentLower = task.content.toLowerCase();
@@ -59,23 +61,23 @@ function scoreTaskMatch(
     let termScore = 0;
     if (titleLower.includes(term)) {
       termScore += titleLower.startsWith(term) ? 120 : 80;
-      matchedSet.add('标题');
+      matchedSet.add(t('search.match.title', undefined, locale));
     }
     if (tagNames.some((name) => name.includes(term))) {
       termScore += 50;
-      matchedSet.add('标签');
+      matchedSet.add(t('search.match.tag', undefined, locale));
     }
     if (listLower.includes(term)) {
       termScore += 40;
-      matchedSet.add('清单');
+      matchedSet.add(t('search.match.list', undefined, locale));
     }
     if (activeSubtasks.some((sub) => sub.includes(term))) {
       termScore += 35;
-      matchedSet.add('子任务');
+      matchedSet.add(t('search.match.subtask', undefined, locale));
     }
     if (contentLower.includes(term)) {
       termScore += 20;
-      matchedSet.add('备注');
+      matchedSet.add(t('search.match.notes', undefined, locale));
     }
     if (termScore === 0) {
       return null;
@@ -93,6 +95,7 @@ export function searchLocalTasks(
   query: string,
   statusFilter: SearchStatusFilter,
   priorityFilter: SearchPriorityFilter,
+  locale?: ResolvedLocale,
 ): SearchResultItem[] {
   const listMap = buildListMap(lists);
   const tagMap = buildTagMap(tags);
@@ -110,7 +113,10 @@ export function searchLocalTasks(
     if (priorityFilter !== 'all' && task.priority !== priorityFilter) continue;
 
     const listEntity = task.listId === INBOX_LIST_ID ? undefined : listMap.get(task.listId);
-    const listName = task.listId === INBOX_LIST_ID ? '收集箱' : (listEntity?.name ?? '未分类');
+    const listName =
+      task.listId === INBOX_LIST_ID
+        ? t('search.inbox', undefined, locale)
+        : (listEntity?.name ?? t('search.uncategorized', undefined, locale));
     const listColor = listEntity?.color ?? null;
     const taskTags: TagEntity[] = [];
     for (const tagId of task.tags) {
@@ -130,7 +136,7 @@ export function searchLocalTasks(
       continue;
     }
 
-    const match = scoreTaskMatch(task, listName, taskTags, terms);
+    const match = scoreTaskMatch(task, listName, taskTags, terms, locale);
     if (match) {
       results.push({
         task,

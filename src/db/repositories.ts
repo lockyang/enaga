@@ -83,6 +83,7 @@ export type UpdateTagPatch = Partial<Omit<CreateTagInput, 'id' | 'name'>> & {
 
 export interface UpdateSettingsPatch {
   theme?: UserSettingsEntity['theme'] | undefined;
+  language?: UserSettingsEntity['language'] | undefined;
   weekStart?: UserSettingsEntity['weekStart'] | undefined;
   defaultListId?: string | undefined;
   showOverdueInToday?: boolean | undefined;
@@ -125,6 +126,7 @@ function createDefaultSettings(now: number): UserSettingsEntity {
     restoredAt: null,
     fieldClock: {},
     theme: 'system',
+    language: 'system',
     weekStart: 1,
     defaultListId: INBOX_LIST_ID,
     showOverdueInToday: true,

@@ -1,9 +1,11 @@
+import { useLiveQuery } from 'dexie-react-hooks';
 import { AlertCircle } from 'lucide-react';
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { rememberHandledClipboard } from '../core/clipboardSchedule';
-import type { TaskEntity } from '../core/types';
-import { repos } from '../db/singleton';
+import { DEFAULT_SETTINGS_ID, type TaskEntity } from '../core/types';
+import { db, repos } from '../db/singleton';
+import { useI18n } from '../i18n';
 import { ClipboardScheduleBanner } from '../features/tasks/ClipboardScheduleBanner';
 import { useClipboardScheduleTrigger } from '../features/tasks/useClipboardScheduleTrigger';
 import {
@@ -99,6 +101,7 @@ function LazyGlobalModals() {
 }
 
 function SingleTabBanner({ onClaim }: { onClaim: () => void }) {
+  const { t } = useI18n();
   return (
     <div
       role="alert"
@@ -107,14 +110,14 @@ function SingleTabBanner({ onClaim }: { onClaim: () => void }) {
     >
       <div className="flex items-center gap-2">
         <AlertCircle className="h-4 w-4 shrink-0 text-[var(--status-warning)]" />
-        <span>检测到另一个标签页正在运行，为防止写冲突建议只保留一个活跃标签页。</span>
+        <span>{t('app.singleTabWarning')}</span>
       </div>
       <button
         type="button"
         onClick={onClaim}
         className="shrink-0 rounded-[var(--radius-xs)] bg-[var(--accent-cobalt)] px-2.5 py-1 text-[11px] font-medium text-[var(--accent-on-primary)]"
       >
-        在此标签页继续
+        {t('app.singleTabContinue')}
       </button>
     </div>
   );
@@ -190,6 +193,25 @@ function usePwaLaunchQueue() {
 }
 
 function useAppLifecycle() {
+  const liveLanguage = useLiveQuery(
+    async () => (await db.settings.get(DEFAULT_SETTINGS_ID))?.language,
+    [],
+    undefined,
+  );
+  const prevLiveLanguageRef = useRef<string | undefined>(undefined);
+
+  useEffect(() => {
+    if (!liveLanguage) return;
+    if (prevLiveLanguageRef.current === undefined) {
+      prevLiveLanguageRef.current = liveLanguage;
+      return;
+    }
+    if (liveLanguage !== prevLiveLanguageRef.current) {
+      prevLiveLanguageRef.current = liveLanguage;
+      useAppStore.getState().setLanguagePreference(liveLanguage);
+    }
+  }, [liveLanguage]);
+
   useEffect(() => {
     let active = true;
     const unsubscribe = syncController.subscribe((snapshot) => {
@@ -202,8 +224,19 @@ function useAppLifecycle() {
     void repos.ensureInitialized().then(({ settings }) => {
       if (!active) return;
       useAppStore.getState().setThemePreference(settings.theme);
+      if (settings.language) {
+        prevLiveLanguageRef.current = settings.language;
+        useAppStore.getState().setLanguagePreference(settings.language);
+      }
       syncController.start();
     });
+
+    const handleLanguageChange = () => {
+      useAppStore.getState().refreshSystemLocale();
+    };
+    if (typeof window !== 'undefined') {
+      window.addEventListener('languagechange', handleLanguageChange);
+    }
 
     return () => {
       active = false;
@@ -211,6 +244,9 @@ function useAppLifecycle() {
       stopPushBridge();
       stopIdlePrefetch();
       syncController.stop();
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('languagechange', handleLanguageChange);
+      }
     };
   }, []);
 }
@@ -219,6 +255,7 @@ function useRouteStoreSync() {
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const urlTaskId = searchParams.get('task');
+  const resolvedLocale = useAppStore((s) => s.resolvedLocale);
 
   useLayoutEffect(() => {
     rememberTaskModulePath(location.pathname);
@@ -232,9 +269,9 @@ function useRouteStoreSync() {
       selectedTaskId: urlTaskId,
     });
     if (typeof document !== 'undefined') {
-      document.title = getRouteDocumentTitle(parsed);
+      document.title = getRouteDocumentTitle(parsed, resolvedLocale);
     }
-  }, [location.pathname, urlTaskId]);
+  }, [location.pathname, resolvedLocale, urlTaskId]);
 
   useEffect(() => {
     return useAppStore.subscribe((state, prev) => {

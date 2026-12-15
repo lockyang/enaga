@@ -29,6 +29,7 @@ import {
   type TaskEntity,
 } from '../../../core/types';
 import { db, repos } from '../../../db/singleton';
+import { useI18n, type TranslationKey } from '../../../i18n';
 import { useAppStore } from '../../../state/appStore';
 import { syncController } from '../../../sync/syncRuntime';
 import { ScrollShadowContainer } from '../../../ui/primitives/ScrollShadowContainer';
@@ -52,13 +53,13 @@ export interface EisenhowerViewProps {
 
 interface UrgentWindowOption {
   readonly days: number;
-  readonly label: string;
+  readonly labelKey: TranslationKey;
 }
 
 const URGENT_WINDOW_OPTIONS: readonly UrgentWindowOption[] = [
-  { days: 0, label: '今天' },
-  { days: 2, label: '2天内' },
-  { days: 7, label: '7天内' },
+  { days: 0, labelKey: 'eisenhower.window.today' },
+  { days: 2, labelKey: 'eisenhower.window.days2' },
+  { days: 7, labelKey: 'eisenhower.window.days7' },
 ] as const;
 
 const detectQuadrantCollision: CollisionDetection = (args) => {
@@ -78,6 +79,7 @@ function EisenhowerHeader({
   onToggleSidebar?: (() => void) | undefined;
   isMobile: boolean;
 }) {
+  const { t } = useI18n();
   return (
     <header className="flex shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-4 py-3 md:px-6">
       <div className="flex min-w-0 items-center gap-2.5">
@@ -85,7 +87,7 @@ function EisenhowerHeader({
           <button
             type="button"
             onClick={onToggleSidebar}
-            aria-label="切换导航栏"
+            aria-label={t('eisenhower.toggleSidebar')}
             data-testid="sidebar-toggle"
             className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
           >
@@ -93,7 +95,7 @@ function EisenhowerHeader({
           </button>
         )}
         <h1 className="truncate text-[18px] leading-6 font-semibold tracking-[-0.02em] text-[var(--text-primary)] md:text-[20px] md:leading-7">
-          四象限
+          {t('eisenhower.title')}
         </h1>
       </div>
 
@@ -129,6 +131,7 @@ function EisenhowerSelectFilters({
   onChangeListId: (listId: string | null) => void;
   onChangeTagId: (tagId: string | null) => void;
 }) {
+  const { t } = useI18n();
   const activeLists = lists.filter((list) => !list.archived);
   const hasFilter = listId !== null || tagId !== null;
 
@@ -139,15 +142,15 @@ function EisenhowerSelectFilters({
         onValueChange={(value) => onChangeListId(value === ALL_FILTER_VALUE ? null : value)}
       >
         <SelectTrigger
-          aria-label="按清单筛选"
+          aria-label={t('eisenhower.filter.listAria')}
           data-testid="eisenhower-list-filter"
           className="h-7 w-auto min-w-[104px] bg-[var(--bg-canvas)] px-2 text-[12px]"
         >
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value={ALL_FILTER_VALUE}>全部清单</SelectItem>
-          <SelectItem value={INBOX_LIST_ID}>收集箱</SelectItem>
+          <SelectItem value={ALL_FILTER_VALUE}>{t('eisenhower.filter.allLists')}</SelectItem>
+          <SelectItem value={INBOX_LIST_ID}>{t('eisenhower.filter.inbox')}</SelectItem>
           {activeLists.map((list) => (
             <SelectItem key={list.id} value={list.id}>
               {list.name}
@@ -161,14 +164,14 @@ function EisenhowerSelectFilters({
         onValueChange={(value) => onChangeTagId(value === ALL_FILTER_VALUE ? null : value)}
       >
         <SelectTrigger
-          aria-label="按标签筛选"
+          aria-label={t('eisenhower.filter.tagAria')}
           data-testid="eisenhower-tag-filter"
           className="h-7 w-auto min-w-[100px] bg-[var(--bg-canvas)] px-2 text-[12px]"
         >
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value={ALL_FILTER_VALUE}>全部标签</SelectItem>
+          <SelectItem value={ALL_FILTER_VALUE}>{t('eisenhower.filter.allTags')}</SelectItem>
           {tags.map((tag) => (
             <SelectItem key={tag.id} value={tag.id}>
               #{tag.name}
@@ -190,7 +193,7 @@ function EisenhowerSelectFilters({
           className="h-7 gap-1 px-2 text-[11px]"
         >
           <X className="h-3 w-3" aria-hidden="true" />
-          清除筛选
+          {t('eisenhower.filter.clear')}
         </Button>
       )}
     </div>
@@ -216,6 +219,7 @@ function EisenhowerFilterBar({
   onChangeTagId: (tagId: string | null) => void;
   onChangeUrgentWindow: (days: number) => void;
 }) {
+  const { t } = useI18n();
   return (
     <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-sidebar)] px-4 py-2 md:px-6">
       <EisenhowerSelectFilters
@@ -229,7 +233,7 @@ function EisenhowerFilterBar({
 
       <div
         role="group"
-        aria-label="紧急时间窗口"
+        aria-label={t('eisenhower.window.ariaLabel')}
         className="inline-flex items-center rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-canvas)] p-0.5"
       >
         {URGENT_WINDOW_OPTIONS.map((option) => {
@@ -247,7 +251,7 @@ function EisenhowerFilterBar({
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              {option.label}
+              {t(option.labelKey)}
             </button>
           );
         })}
@@ -344,6 +348,7 @@ export function EisenhowerView({
   onToggleSidebar,
   isMobile = false,
 }: EisenhowerViewProps) {
+  const { t } = useI18n();
   const [listId, setListId] = useState<string | null>(null);
   const [tagId, setTagId] = useState<string | null>(null);
   const [urgentWindowDays, setUrgentWindowDays] = useState<number>(2);
@@ -379,7 +384,7 @@ export function EisenhowerView({
 
   return (
     <section
-      aria-label="四象限矩阵"
+      aria-label={t('eisenhower.viewAria')}
       data-testid="v2-eisenhower-view"
       className="flex h-full min-h-0 flex-1 flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]"
     >

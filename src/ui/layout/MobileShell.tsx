@@ -18,6 +18,7 @@ import { SidebarContent } from '../../features/sidebar/SidebarContent';
 import { triggerInteractiveClipboardScan } from '../../features/tasks/clipboardActions';
 import { QuickAddSheet } from '../../features/tasks/QuickAddSheet';
 import { TaskDetailPanel } from '../../features/tasks/TaskDetailPanel';
+import { useI18n, type TranslationKey } from '../../i18n';
 import type { AppLayoutOutletContext } from '../../router/layoutContext';
 import { prefetchModal, prefetchSection } from '../../router/routePrefetch';
 import { useAppNavigation } from '../../router/useAppNavigation';
@@ -35,19 +36,19 @@ interface MobileShellProps {
 
 const MOBILE_TABS: ReadonlyArray<{
   id: MobileTab;
-  label: string;
+  labelKey: TranslationKey;
   icon: typeof CalendarCheck2;
 }> = [
-  { id: 'today', label: '任务', icon: CalendarCheck2 },
-  { id: 'calendar', label: '日历', icon: CalendarDays },
-  { id: 'pomodoro', label: '番茄', icon: Timer },
-  { id: 'habits', label: '习惯', icon: Flame },
+  { id: 'today', labelKey: 'nav.tasks', icon: CalendarCheck2 },
+  { id: 'calendar', labelKey: 'nav.calendar', icon: CalendarDays },
+  { id: 'pomodoro', labelKey: 'nav.pomodoroShort', icon: Timer },
+  { id: 'habits', labelKey: 'nav.habitsShort', icon: Flame },
 ];
 
-const TAB_TITLES: Record<Exclude<MobileTab, 'today'>, string> = {
-  calendar: '日历',
-  pomodoro: '番茄专注',
-  habits: '习惯打卡',
+const TAB_TITLE_KEYS: Record<Exclude<MobileTab, 'today'>, TranslationKey> = {
+  calendar: 'nav.calendar',
+  pomodoro: 'nav.pomodoro',
+  habits: 'nav.habits',
 };
 
 function MobileSubTabHeader({
@@ -59,6 +60,7 @@ function MobileSubTabHeader({
   activeCount: number;
   onOpenDrawer: () => void;
 }) {
+  const { t } = useI18n();
   const resolvedTheme = useAppStore((s) => s.resolvedTheme);
   const setSearchOpen = useAppStore((s) => s.setSearchOpen);
   const setSettingsOpen = useAppStore((s) => s.setSettingsOpen);
@@ -69,7 +71,7 @@ function MobileSubTabHeader({
         <button
           type="button"
           onClick={onOpenDrawer}
-          aria-label="打开导航抽屉"
+          aria-label={t('nav.openDrawer')}
           data-testid="sidebar-toggle"
           className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
         >
@@ -96,7 +98,7 @@ function MobileSubTabHeader({
           onPointerEnter={() => prefetchModal('search')}
           onTouchStart={() => prefetchModal('search')}
           onClick={() => setSearchOpen(true)}
-          aria-label="全局搜索"
+          aria-label={t('app.search')}
           className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-secondary)] transition-colors duration-[var(--dur-instant)] hover:bg-[var(--bg-hover)] active:scale-90 motion-safe:transition-[background-color,transform] motion-reduce:transition-colors"
         >
           <Search className="h-4 w-4" />
@@ -108,7 +110,7 @@ function MobileSubTabHeader({
           onPointerEnter={() => prefetchModal('settings')}
           onTouchStart={() => prefetchModal('settings')}
           onClick={() => setSettingsOpen(true)}
-          aria-label="设置与同步"
+          aria-label={t('app.settingsAndSync')}
           className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-secondary)] transition-colors duration-[var(--dur-instant)] hover:bg-[var(--bg-hover)] active:scale-90 motion-safe:transition-[background-color,transform] motion-reduce:transition-colors"
         >
           <Settings className="h-4 w-4" />
@@ -118,7 +120,7 @@ function MobileSubTabHeader({
           type="button"
           data-testid="theme-toggle"
           onClick={(e) => toggleAndPersistTheme(e)}
-          aria-label={`切换到${resolvedTheme === 'light' ? '深色' : '浅色'}主题`}
+          aria-label={resolvedTheme === 'light' ? t('app.switchToDark') : t('app.switchToLight')}
           className="inline-flex h-8 items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-elevated)] px-2 text-[12px] font-medium text-[var(--text-primary)] active:scale-90 motion-safe:transition-transform motion-safe:duration-[var(--dur-instant)]"
         >
           <ThemeIconMorph resolvedTheme={resolvedTheme} iconClassName="h-3.5 w-3.5" />
@@ -135,9 +137,10 @@ function MobileBottomNav({
   mobileTab: MobileTab;
   onSelectTab: (tab: MobileTab) => void;
 }) {
+  const { t } = useI18n();
   return (
     <nav
-      aria-label="移动端底部导航"
+      aria-label={t('nav.mobileBottomNavAria')}
       className="safe-area-bottom z-20 grid shrink-0 grid-cols-4 border-t border-[var(--border-subtle)] bg-[var(--bg-sidebar)] px-2 pt-1.5 pb-1.5"
     >
       {MOBILE_TABS.map((tab) => {
@@ -171,7 +174,7 @@ function MobileBottomNav({
             >
               <Icon className="h-4 w-4" />
             </m.span>
-            <span>{tab.label}</span>
+            <span>{t(tab.labelKey)}</span>
           </button>
         );
       })}
@@ -188,11 +191,12 @@ function MobileDrawer({
   onClose: () => void;
   onNavigate: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <SwipeableDrawer
       open={open}
       onClose={onClose}
-      ariaLabel="移动端导航抽屉"
+      ariaLabel={t('nav.mobileDrawerAria')}
       testId="mobile-drawer"
       widthPx={264}
       asideClassName="safe-area-top safe-area-bottom relative z-10 h-full w-[264px] border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)]"
@@ -209,6 +213,7 @@ function MobileFloatingActions({
   readonly visible: boolean;
   readonly onQuickAdd: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <AnimatePresence>
       {visible && (
@@ -216,7 +221,7 @@ function MobileFloatingActions({
           key="mobile-clipboard"
           type="button"
           data-testid="mobile-clipboard-btn"
-          aria-label="识别剪贴板日程"
+          aria-label={t('app.scanClipboard')}
           initial={{ scale: 0.7, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           exit={{ scale: 0.7, opacity: 0 }}
@@ -234,7 +239,7 @@ function MobileFloatingActions({
           key="mobile-fab"
           type="button"
           data-testid="mobile-fab"
-          aria-label="快速添加任务"
+          aria-label={t('app.quickAddTask')}
           initial={{ scale: 0.7, opacity: 0, rotate: -35 }}
           animate={{ scale: 1, opacity: 1, rotate: 0 }}
           exit={{ scale: 0.7, opacity: 0, rotate: 35 }}
@@ -252,6 +257,7 @@ function MobileFloatingActions({
 }
 
 export function MobileShell({ onVisibleTasksChange }: MobileShellProps) {
+  const { t } = useI18n();
   const { route, openMobileTab } = useAppNavigation();
   const mobileDrawerOpen = useAppStore((s) => s.mobileDrawerOpen);
   const setMobileDrawerOpen = useAppStore((s) => s.setMobileDrawerOpen);
@@ -290,7 +296,7 @@ export function MobileShell({ onVisibleTasksChange }: MobileShellProps) {
     <div className="safe-area-top flex h-full min-h-0 flex-1 flex-col bg-[var(--bg-canvas)]">
       {(mobileTab !== 'today' || activeSection === 'eisenhower') && (
         <MobileSubTabHeader
-          title={mobileTab === 'today' ? '四象限' : TAB_TITLES[mobileTab]}
+          title={mobileTab === 'today' ? t('nav.eisenhower') : t(TAB_TITLE_KEYS[mobileTab])}
           activeCount={activeCount}
           onOpenDrawer={handleOpenDrawer}
         />

@@ -1,4 +1,5 @@
 import type { TaskEntity } from '../../../core/types';
+import { getLocale, type ResolvedLocale } from '../../../i18n';
 import { addDaysIso } from '../../tasks/taskDateUtils';
 
 export type CalendarViewMode = 'month' | 'week' | 'day';
@@ -18,7 +19,36 @@ export interface PartitionedCalendarTasks {
   timedByDate: Record<string, TimedCalendarTask[]>;
 }
 
-const WEEKDAY_NAMES_SHORT = ['日', '一', '二', '三', '四', '五', '六'] as const;
+const WEEKDAY_NAMES_ZH = ['日', '一', '二', '三', '四', '五', '六'] as const;
+const WEEKDAY_NAMES_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+const MONTH_NAMES_SHORT_EN = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+] as const;
+const MONTH_NAMES_LONG_EN = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+] as const;
 
 function formatUtcIso(utcDate: Date): string {
   const year = String(utcDate.getUTCFullYear()).padStart(4, '0');
@@ -183,53 +213,106 @@ export function isWeekendColumn(colIdx: number, weekStart: 0 | 1): boolean {
   return weekday === 0 || weekday === 6;
 }
 
-export function formatMonthDayLabel(dateIso: string, compact = false): string {
+export function formatMonthDayLabel(
+  dateIso: string,
+  compact = false,
+  locale: ResolvedLocale = getLocale(),
+): string {
   const { month, day } = parseIsoParts(dateIso);
   if (day === 1) {
-    return compact ? `${month}月` : `${month}月1日`;
+    if (locale === 'zh-CN') {
+      return compact ? `${month}月` : `${month}月1日`;
+    }
+    const monthShort = MONTH_NAMES_SHORT_EN[month - 1] ?? String(month);
+    return compact ? monthShort : `${monthShort} 1`;
   }
   return String(day);
 }
 
-export function getWeekdayHeaderLabels(weekStart: 0 | 1): string[] {
+export function getWeekdayHeaderLabels(
+  weekStart: 0 | 1,
+  locale: ResolvedLocale = getLocale(),
+): string[] {
   const labels: string[] = [];
   for (let i = 0; i < 7; i += 1) {
     const idx = (weekStart + i) % 7;
-    labels.push(`周${WEEKDAY_NAMES_SHORT[idx] ?? ''}`);
+    labels.push(
+      locale === 'zh-CN' ? `周${WEEKDAY_NAMES_ZH[idx] ?? ''}` : (WEEKDAY_NAMES_EN[idx] ?? ''),
+    );
   }
   return labels;
 }
 
-export function formatDayColumnHeader(iso: string): { weekdayLabel: string; dayNumber: string } {
+export function formatDayColumnHeader(
+  iso: string,
+  locale: ResolvedLocale = getLocale(),
+): { weekdayLabel: string; dayNumber: string } {
   const { year, month, day } = parseIsoParts(iso);
   const weekdayIdx = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
   return {
-    weekdayLabel: `周${WEEKDAY_NAMES_SHORT[weekdayIdx] ?? ''}`,
+    weekdayLabel:
+      locale === 'zh-CN'
+        ? `周${WEEKDAY_NAMES_ZH[weekdayIdx] ?? ''}`
+        : (WEEKDAY_NAMES_EN[weekdayIdx] ?? ''),
     dayNumber: String(day),
   };
+}
+
+export function formatMobileAgendaDate(iso: string, locale: ResolvedLocale = getLocale()): string {
+  const { month, day } = parseIsoParts(iso);
+  const { weekdayLabel } = formatDayColumnHeader(iso, locale);
+  if (locale === 'zh-CN') {
+    return `${month}月${day}日 ${weekdayLabel}`;
+  }
+  const monthShort = MONTH_NAMES_SHORT_EN[month - 1] ?? String(month);
+  return `${weekdayLabel}, ${monthShort} ${day}`;
 }
 
 export function formatCalendarHeaderTitle(
   anchorIso: string,
   mode: CalendarViewMode,
   weekStart: 0 | 1,
+  locale: ResolvedLocale = getLocale(),
 ): string {
   const { year, month, day } = parseIsoParts(anchorIso);
+  if (locale === 'zh-CN') {
+    if (mode === 'month') {
+      return `${year}年 ${String(month).padStart(2, '0')}月`;
+    }
+    if (mode === 'day') {
+      const { weekdayLabel } = formatDayColumnHeader(anchorIso, locale);
+      return `${year}年 ${month}月${day}日 · ${weekdayLabel}`;
+    }
+    const days = buildWeekDays(anchorIso, weekStart);
+    const first = parseIsoParts(days[0] ?? anchorIso);
+    const last = parseIsoParts(days[6] ?? anchorIso);
+    if (first.year === last.year && first.month === last.month) {
+      return `${first.year}年 ${first.month}月${first.day}日 – ${last.day}日`;
+    }
+    if (first.year === last.year) {
+      return `${first.year}年 ${first.month}月${first.day}日 – ${last.month}月${last.day}日`;
+    }
+    return `${first.year}年${first.month}月${first.day}日 – ${last.year}年${last.month}月${last.day}日`;
+  }
+
   if (mode === 'month') {
-    return `${year}年 ${String(month).padStart(2, '0')}月`;
+    return `${MONTH_NAMES_LONG_EN[month - 1] ?? String(month)} ${year}`;
   }
   if (mode === 'day') {
-    const { weekdayLabel } = formatDayColumnHeader(anchorIso);
-    return `${year}年 ${month}月${day}日 · ${weekdayLabel}`;
+    const { weekdayLabel } = formatDayColumnHeader(anchorIso, locale);
+    const monthShort = MONTH_NAMES_SHORT_EN[month - 1] ?? String(month);
+    return `${monthShort} ${day}, ${year} · ${weekdayLabel}`;
   }
   const days = buildWeekDays(anchorIso, weekStart);
   const first = parseIsoParts(days[0] ?? anchorIso);
   const last = parseIsoParts(days[6] ?? anchorIso);
+  const m1 = MONTH_NAMES_SHORT_EN[first.month - 1] ?? String(first.month);
+  const m2 = MONTH_NAMES_SHORT_EN[last.month - 1] ?? String(last.month);
   if (first.year === last.year && first.month === last.month) {
-    return `${first.year}年 ${first.month}月${first.day}日 – ${last.day}日`;
+    return `${m1} ${first.day} – ${last.day}, ${first.year}`;
   }
   if (first.year === last.year) {
-    return `${first.year}年 ${first.month}月${first.day}日 – ${last.month}月${last.day}日`;
+    return `${m1} ${first.day} – ${m2} ${last.day}, ${first.year}`;
   }
-  return `${first.year}年${first.month}月${first.day}日 – ${last.year}年${last.month}月${last.day}日`;
+  return `${m1} ${first.day}, ${first.year} – ${m2} ${last.day}, ${last.year}`;
 }

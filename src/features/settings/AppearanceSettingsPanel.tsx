@@ -1,11 +1,12 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { BookOpen, Monitor, Moon, RefreshCw, RotateCcw, Sun } from 'lucide-react';
+import { BookOpen, Globe, Monitor, Moon, RefreshCw, RotateCcw, Sun } from 'lucide-react';
 import { m } from 'motion/react';
 import { useState } from 'react';
 import { Button } from '../../components/ui/button';
 import { Switch } from '../../components/ui/switch';
 import { DEFAULT_PM_THRESHOLD_HOUR, type UserSettingsEntity } from '../../core/types';
 import { repos } from '../../db/singleton';
+import { useI18n, type LanguagePreference, type TranslationKey } from '../../i18n';
 import {
   checkForPwaUpdate,
   forceRefreshPwaCache,
@@ -17,14 +18,27 @@ import { SPRING_TACTILE } from '../../ui/motion/presets';
 import { ClipboardSettingsSection } from './ClipboardSettingsSection';
 import { QuickAddSettingsSection } from './QuickAddSettingsSection';
 
-const THEME_OPTIONS: readonly {
-  readonly value: ThemePreference;
-  readonly label: string;
-  readonly icon: typeof Sun;
-}[] = [
-  { value: 'light', label: '浅色', icon: Sun },
-  { value: 'dark', label: '深色', icon: Moon },
-  { value: 'system', label: '跟随系统', icon: Monitor },
+interface SelectorOption<T extends string | number> {
+  readonly value: T;
+  readonly labelKey: TranslationKey;
+  readonly icon?: typeof Sun;
+}
+
+const THEME_OPTIONS: readonly SelectorOption<ThemePreference>[] = [
+  { value: 'light', labelKey: 'settings.theme.light', icon: Sun },
+  { value: 'dark', labelKey: 'settings.theme.dark', icon: Moon },
+  { value: 'system', labelKey: 'settings.theme.system', icon: Monitor },
+];
+
+const LANGUAGE_OPTIONS: readonly SelectorOption<LanguagePreference>[] = [
+  { value: 'system', labelKey: 'settings.language.system', icon: Monitor },
+  { value: 'en', labelKey: 'settings.language.en', icon: Globe },
+  { value: 'zh-CN', labelKey: 'settings.language.zhCN', icon: Globe },
+];
+
+const WEEK_START_OPTIONS: readonly SelectorOption<0 | 1>[] = [
+  { value: 1, labelKey: 'settings.weekStart.monday' },
+  { value: 0, labelKey: 'settings.weekStart.sunday' },
 ];
 
 function SettingToggleRow({
@@ -57,26 +71,37 @@ function SettingToggleRow({
   );
 }
 
-function ThemeSelectorSection({
-  currentTheme,
+function OptionSelectorSection<T extends string | number>({
+  title,
+  testIdPrefix,
+  columns,
+  options,
+  currentValue,
   onSelect,
 }: {
-  readonly currentTheme: ThemePreference;
-  readonly onSelect: (pref: ThemePreference) => void;
+  readonly title: string;
+  readonly testIdPrefix: string;
+  readonly columns: 2 | 3;
+  readonly options: readonly SelectorOption<T>[];
+  readonly currentValue: T;
+  readonly onSelect: (value: T) => void;
 }) {
+  const { t } = useI18n();
+  const gridClass = columns === 3 ? 'grid grid-cols-3 gap-2' : 'grid grid-cols-2 gap-2';
+
   return (
     <section>
-      <h3 className="mb-2 text-[12px] font-medium text-[var(--text-secondary)]">外观主题</h3>
-      <div className="grid grid-cols-3 gap-2">
-        {THEME_OPTIONS.map((opt) => {
+      <h3 className="mb-2 text-[12px] font-medium text-[var(--text-secondary)]">{title}</h3>
+      <div className={gridClass}>
+        {options.map((opt) => {
           const Icon = opt.icon;
-          const active = currentTheme === opt.value;
+          const active = currentValue === opt.value;
           return (
             <Button
-              key={opt.value}
+              key={String(opt.value)}
               type="button"
               variant={active ? 'secondary' : 'outline'}
-              data-testid={`settings-theme-${opt.value}`}
+              data-testid={`${testIdPrefix}-${String(opt.value)}`}
               aria-pressed={active}
               onClick={() => onSelect(opt.value)}
               className={
@@ -87,14 +112,14 @@ function ThemeSelectorSection({
             >
               {active ? (
                 <m.span
-                  layoutId="settings-theme-pill"
+                  layoutId={`${testIdPrefix}-pill`}
                   transition={SPRING_TACTILE}
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-0 bg-[var(--accent-subtle)]"
                 />
               ) : null}
-              <Icon className="relative z-10 h-4 w-4" aria-hidden="true" />
-              <span className="relative z-10">{opt.label}</span>
+              {Icon ? <Icon className="relative z-10 h-4 w-4" aria-hidden="true" /> : null}
+              <span className="relative z-10">{t(opt.labelKey)}</span>
             </Button>
           );
         })}
@@ -110,13 +135,17 @@ function OnboardingGuideSection({
   readonly onOpenGuide: () => void;
   readonly onResetOnboarding: () => void;
 }) {
+  const { t } = useI18n();
+
   return (
     <section className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <div className="text-[13px] font-medium text-[var(--text-primary)]">引导与快捷键指南</div>
+          <div className="text-[13px] font-medium text-[var(--text-primary)]">
+            {t('settings.guide.title')}
+          </div>
           <div className="mt-0.5 text-[12px] text-[var(--text-secondary)]">
-            随时查看智能输入语法、快捷键或重置本机引导提示
+            {t('settings.guide.desc')}
           </div>
         </div>
 
@@ -130,7 +159,7 @@ function OnboardingGuideSection({
             className="h-8 gap-1.5 text-[12px]"
           >
             <BookOpen className="h-3.5 w-3.5 text-[var(--accent-cobalt)]" aria-hidden="true" />
-            <span>打开使用指南</span>
+            <span>{t('settings.guide.open')}</span>
           </Button>
           <Button
             type="button"
@@ -141,7 +170,7 @@ function OnboardingGuideSection({
             className="h-8 gap-1.5 text-[12px] text-[var(--text-secondary)]"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>重置引导提示</span>
+            <span>{t('settings.guide.reset')}</span>
           </Button>
         </div>
       </div>
@@ -150,6 +179,7 @@ function OnboardingGuideSection({
 }
 
 function AppUpdateSection() {
+  const { t } = useI18n();
   const [statusText, setStatusText] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -159,14 +189,14 @@ function AppUpdateSection() {
     try {
       const result = await checkForPwaUpdate();
       if (result === 'updated') {
-        setStatusText('发现新版本，正在自动刷新…');
+        setStatusText(t('settings.update.found'));
       } else if (result === 'up-to-date') {
-        setStatusText('当前已是最新版本');
+        setStatusText(t('settings.update.upToDate'));
       } else {
-        setStatusText('当前环境未启用离线缓存，可直接刷新页面');
+        setStatusText(t('settings.update.noCache'));
       }
     } catch {
-      setStatusText('检查更新失败，请检查网络连接');
+      setStatusText(t('settings.update.checkError'));
     } finally {
       setBusy(false);
     }
@@ -174,12 +204,12 @@ function AppUpdateSection() {
 
   const handleForceRefresh = async () => {
     setBusy(true);
-    setStatusText('正在清理静态资源缓存并重新加载…');
+    setStatusText(t('settings.update.clearing'));
     try {
       await forceRefreshPwaCache();
     } catch {
       setBusy(false);
-      setStatusText('清理缓存失败，请重试');
+      setStatusText(t('settings.update.clearError'));
     }
   };
 
@@ -187,13 +217,15 @@ function AppUpdateSection() {
     <section className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <div className="text-[13px] font-medium text-[var(--text-primary)]">应用版本与更新</div>
+          <div className="text-[13px] font-medium text-[var(--text-primary)]">
+            {t('settings.update.title')}
+          </div>
           <div className="mt-0.5 text-[12px] text-[var(--text-secondary)]">
-            构建版本{' '}
+            {t('settings.update.buildPrefix')}
             <span className="tabular-readout font-medium text-[var(--text-primary)]">
               {getAppBuildId()}
             </span>
-            （刷新缓存不会删除本地任务）
+            {t('settings.update.buildSuffix')}
           </div>
         </div>
 
@@ -208,7 +240,7 @@ function AppUpdateSection() {
             className="h-8 gap-1.5 text-[12px]"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${busy ? 'animate-spin' : ''}`} aria-hidden="true" />
-            <span>检查更新</span>
+            <span>{t('settings.update.checkBtn')}</span>
           </Button>
           <Button
             type="button"
@@ -220,7 +252,7 @@ function AppUpdateSection() {
             className="h-8 gap-1.5 text-[12px] text-[var(--text-secondary)]"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>强制刷新缓存</span>
+            <span>{t('settings.update.forceBtn')}</span>
           </Button>
         </div>
       </div>
@@ -231,56 +263,48 @@ function AppUpdateSection() {
   );
 }
 
-function WeekStartSection({
-  weekStart,
-  onChange,
+function BehaviorToggleSection({
+  showOverdueInToday,
+  enableSwipeGestures,
+  showLunarCalendar,
+  onUpdate,
 }: {
-  readonly weekStart: 0 | 1;
-  readonly onChange: (value: 0 | 1) => void;
+  readonly showOverdueInToday: boolean;
+  readonly enableSwipeGestures: boolean;
+  readonly showLunarCalendar: boolean;
+  readonly onUpdate: (patch: Partial<UserSettingsEntity>) => void;
 }) {
+  const { t } = useI18n();
+
   return (
-    <section>
-      <h3 className="mb-2 text-[12px] font-medium text-[var(--text-secondary)]">每周起始日</h3>
-      <div className="grid grid-cols-2 gap-2">
-        {(
-          [
-            { value: 1, label: '周一' },
-            { value: 0, label: '周日' },
-          ] as const
-        ).map((option) => {
-          const active = weekStart === option.value;
-          return (
-            <Button
-              key={option.value}
-              type="button"
-              variant={active ? 'secondary' : 'outline'}
-              data-testid={`settings-weekstart-${option.value}`}
-              aria-pressed={active}
-              onClick={() => onChange(option.value)}
-              className={
-                active
-                  ? 'relative h-9 overflow-hidden rounded-[var(--radius-md)] border-[var(--accent-cobalt)] bg-transparent text-[13px] text-[var(--accent-cobalt)] hover:bg-transparent'
-                  : 'relative h-9 rounded-[var(--radius-md)] bg-[var(--bg-canvas)] text-[13px] text-[var(--text-secondary)]'
-              }
-            >
-              {active ? (
-                <m.span
-                  layoutId="settings-weekstart-pill"
-                  transition={SPRING_TACTILE}
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 bg-[var(--accent-subtle)]"
-                />
-              ) : null}
-              <span className="relative z-10">{option.label}</span>
-            </Button>
-          );
-        })}
-      </div>
+    <section className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5">
+      <SettingToggleRow
+        testId="settings-show-overdue"
+        title={t('settings.overdue.title')}
+        description={t('settings.overdue.desc')}
+        checked={showOverdueInToday}
+        onToggle={() => onUpdate({ showOverdueInToday: !showOverdueInToday })}
+      />
+      <SettingToggleRow
+        testId="settings-enable-swipe"
+        title={t('settings.swipe.title')}
+        description={t('settings.swipe.desc')}
+        checked={enableSwipeGestures}
+        onToggle={() => onUpdate({ enableSwipeGestures: !enableSwipeGestures })}
+      />
+      <SettingToggleRow
+        testId="settings-show-lunar"
+        title={t('settings.lunar.title')}
+        description={t('settings.lunar.desc')}
+        checked={showLunarCalendar}
+        onToggle={() => onUpdate({ showLunarCalendar: !showLunarCalendar })}
+      />
     </section>
   );
 }
 
 export function AppearanceSettingsPanel() {
+  const { preference: storeLanguage, setLanguage: setLanguagePreference, t } = useI18n();
   const storeTheme = useAppStore((state) => state.themePreference);
   const setThemePreference = useAppStore((state) => state.setThemePreference);
   const openGuide = useAppStore((state) => state.openGuide);
@@ -288,6 +312,7 @@ export function AppearanceSettingsPanel() {
   const settings = useLiveQuery(() => repos.getSettings(), []);
 
   const currentTheme = settings?.theme ?? storeTheme;
+  const currentLanguage = settings?.language ?? storeLanguage;
   const weekStart = settings?.weekStart ?? 1;
   const showOverdueInToday = settings?.showOverdueInToday ?? true;
   const enableSwipeGestures = settings?.enableSwipeGestures ?? true;
@@ -301,43 +326,47 @@ export function AppearanceSettingsPanel() {
     });
   };
 
-  const handleThemeSelect = (pref: ThemePreference) => {
-    setThemePreference(pref);
-    updateSetting({ theme: pref });
-  };
-
   return (
     <div data-testid="appearance-settings-panel" className="flex flex-col gap-5">
-      <ThemeSelectorSection currentTheme={currentTheme} onSelect={handleThemeSelect} />
-
-      <WeekStartSection
-        weekStart={weekStart}
-        onChange={(value) => updateSetting({ weekStart: value })}
+      <OptionSelectorSection
+        title={t('settings.theme.title')}
+        testIdPrefix="settings-theme"
+        columns={3}
+        options={THEME_OPTIONS}
+        currentValue={currentTheme}
+        onSelect={(pref) => {
+          setThemePreference(pref);
+          updateSetting({ theme: pref });
+        }}
       />
 
-      <section className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5">
-        <SettingToggleRow
-          testId="settings-show-overdue"
-          title="在「今天」视图显示已过期任务"
-          description="将逾期未完成任务折叠置顶，便于一键顺延至今天"
-          checked={showOverdueInToday}
-          onToggle={() => updateSetting({ showOverdueInToday: !showOverdueInToday })}
-        />
-        <SettingToggleRow
-          testId="settings-enable-swipe"
-          title="启用移动端列表左滑手势"
-          description="左滑任务行快速改期或移入垃圾桶（保留 24px 边缘防误触）"
-          checked={enableSwipeGestures}
-          onToggle={() => updateSetting({ enableSwipeGestures: !enableSwipeGestures })}
-        />
-        <SettingToggleRow
-          testId="settings-show-lunar"
-          title="显示农历与传统节日"
-          description="在日历视图与日期选择器中显示农历日期、节气及传统节日"
-          checked={showLunarCalendar}
-          onToggle={() => updateSetting({ showLunarCalendar: !showLunarCalendar })}
-        />
-      </section>
+      <OptionSelectorSection
+        title={t('settings.language.title')}
+        testIdPrefix="settings-language"
+        columns={3}
+        options={LANGUAGE_OPTIONS}
+        currentValue={currentLanguage}
+        onSelect={(pref) => {
+          setLanguagePreference(pref);
+          updateSetting({ language: pref });
+        }}
+      />
+
+      <OptionSelectorSection
+        title={t('settings.weekStart.title')}
+        testIdPrefix="settings-weekstart"
+        columns={2}
+        options={WEEK_START_OPTIONS}
+        currentValue={weekStart}
+        onSelect={(value) => updateSetting({ weekStart: value })}
+      />
+
+      <BehaviorToggleSection
+        showOverdueInToday={showOverdueInToday}
+        enableSwipeGestures={enableSwipeGestures}
+        showLunarCalendar={showLunarCalendar}
+        onUpdate={updateSetting}
+      />
 
       <QuickAddSettingsSection
         pmThresholdHour={pmThresholdHour}

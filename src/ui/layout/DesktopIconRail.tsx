@@ -25,6 +25,7 @@ import {
   TooltipTrigger,
 } from '../../components/ui/tooltip';
 import { repos } from '../../db/singleton';
+import { useI18n, type TranslationKey } from '../../i18n';
 import { prefetchModal, prefetchSection } from '../../router/routePrefetch';
 import { useAppNavigation } from '../../router/useAppNavigation';
 import { useAppStore, type AppSection } from '../../state/appStore';
@@ -37,16 +38,16 @@ import { toggleAndPersistTheme } from '../motion/themeTransition';
 
 interface RailModuleItem {
   readonly id: AppSection;
-  readonly label: string;
+  readonly labelKey: TranslationKey;
   readonly icon: LucideIcon;
 }
 
 const RAIL_MODULES: readonly RailModuleItem[] = [
-  { id: 'tasks', label: '任务', icon: CalendarCheck2 },
-  { id: 'calendar', label: '日历', icon: CalendarDays },
-  { id: 'eisenhower', label: '四象限', icon: LayoutGrid },
-  { id: 'pomodoro', label: '番茄', icon: Timer },
-  { id: 'habits', label: '习惯', icon: Flame },
+  { id: 'tasks', labelKey: 'nav.tasks', icon: CalendarCheck2 },
+  { id: 'calendar', labelKey: 'nav.calendar', icon: CalendarDays },
+  { id: 'eisenhower', labelKey: 'nav.eisenhower', icon: LayoutGrid },
+  { id: 'pomodoro', labelKey: 'nav.pomodoro', icon: Timer },
+  { id: 'habits', labelKey: 'nav.habits', icon: Flame },
 ];
 
 function getStatusDotClass(status: SyncStatus): string {
@@ -65,10 +66,13 @@ function getStatusDotClass(status: SyncStatus): string {
   }
 }
 
-function getUserTooltipLabel(syncState: SyncStateSnapshot): string {
+function getUserTooltipLabel(
+  syncState: SyncStateSnapshot,
+  t: (key: TranslationKey) => string,
+): string {
   if (syncState.user?.email) return syncState.user.email;
-  if (syncState.status === 'auth_required') return '重新连接 Drive';
-  return '连接 Google Drive';
+  if (syncState.status === 'auth_required') return t('app.reconnectDrive');
+  return t('app.connectDrive');
 }
 
 function getUserInitial(syncState: SyncStateSnapshot): string | null {
@@ -99,10 +103,11 @@ function RailUserAvatar({
   readonly syncState: SyncStateSnapshot;
   readonly onOpenSettings: () => void;
 }) {
+  const { t } = useI18n();
   const { status, user } = syncState;
   const isUnauth = status === 'unauthenticated' || status === 'auth_required';
   const initial = getUserInitial(syncState);
-  const tooltipLabel = getUserTooltipLabel(syncState);
+  const tooltipLabel = getUserTooltipLabel(syncState, t);
 
   const handleClick = () => {
     if (isUnauth && !user) {
@@ -147,12 +152,14 @@ function RailPrimaryNav({
   readonly activeSection: AppSection;
   readonly onSelectSection: (section: AppSection) => void;
 }) {
+  const { t } = useI18n();
   return (
-    <nav aria-label="模块切换" className="flex flex-col items-center gap-1">
+    <nav aria-label={t('nav.moduleSwitchAria')} className="flex flex-col items-center gap-1">
       {RAIL_MODULES.map((item) => {
         const Icon = item.icon;
         const active = activeSection === item.id;
         const isV2 = item.id !== 'tasks';
+        const label = t(item.labelKey);
 
         return (
           <Tooltip key={item.id}>
@@ -160,7 +167,7 @@ function RailPrimaryNav({
               <button
                 type="button"
                 data-testid={isV2 ? `nav-v2-${item.id}` : `rail-nav-${item.id}`}
-                aria-label={item.label}
+                aria-label={label}
                 aria-current={active ? 'page' : undefined}
                 onPointerEnter={() => prefetchSection(item.id)}
                 onFocus={() => prefetchSection(item.id)}
@@ -202,7 +209,7 @@ function RailPrimaryNav({
                 )}
               </button>
             </TooltipTrigger>
-            <TooltipContent side="right">{item.label}</TooltipContent>
+            <TooltipContent side="right">{label}</TooltipContent>
           </Tooltip>
         );
       })}
@@ -211,6 +218,7 @@ function RailPrimaryNav({
 }
 
 function RailSyncButton({ syncState }: { readonly syncState: SyncStateSnapshot }) {
+  const { t } = useI18n();
   const showSyncedCheck = useSyncedCheckPop(syncState.status, syncState.lastSyncAt);
   const isUnauth = syncState.status === 'unauthenticated' || syncState.status === 'auth_required';
 
@@ -224,10 +232,10 @@ function RailSyncButton({ syncState }: { readonly syncState: SyncStateSnapshot }
 
   const syncLabel =
     syncState.status === 'syncing'
-      ? '正在同步'
+      ? t('app.syncing')
       : syncState.pendingCount > 0
-        ? `立即同步 (${syncState.pendingCount})`
-        : '立即同步';
+        ? t('app.syncNowCount', { count: syncState.pendingCount })
+        : t('app.syncNow');
 
   return (
     <Tooltip>
@@ -236,7 +244,7 @@ function RailSyncButton({ syncState }: { readonly syncState: SyncStateSnapshot }
           variant="ghost"
           size="icon"
           data-testid="rail-sync-btn"
-          aria-label="立即同步"
+          aria-label={t('app.syncNow')}
           disabled={syncState.status === 'syncing'}
           onClick={handleSyncClick}
           className="group relative h-9 w-9 rounded-[var(--radius-md)]"
@@ -265,6 +273,7 @@ function RailSyncButton({ syncState }: { readonly syncState: SyncStateSnapshot }
 }
 
 function RailThemeButton() {
+  const { t } = useI18n();
   const resolvedTheme = useAppStore((s) => s.resolvedTheme);
 
   const handleToggleTheme = (event: MouseEvent<HTMLButtonElement>) => {
@@ -278,7 +287,7 @@ function RailThemeButton() {
           variant="ghost"
           size="icon"
           data-testid="theme-toggle"
-          aria-label={`切换到${resolvedTheme === 'light' ? '深色' : '浅色'}主题`}
+          aria-label={resolvedTheme === 'light' ? t('app.switchToDark') : t('app.switchToLight')}
           onClick={handleToggleTheme}
           className="h-9 w-9 rounded-[var(--radius-md)]"
         >
@@ -286,7 +295,7 @@ function RailThemeButton() {
         </Button>
       </TooltipTrigger>
       <TooltipContent side="right">
-        {resolvedTheme === 'dark' ? '浅色主题' : '深色主题'}
+        {resolvedTheme === 'dark' ? t('app.lightTheme') : t('app.darkTheme')}
       </TooltipContent>
     </Tooltip>
   );
@@ -305,6 +314,7 @@ function RailUtilityBar({
   readonly onOpenGuide: () => void;
   readonly onOpenSettings: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <div className="flex flex-col items-center gap-1">
       <Tooltip>
@@ -313,7 +323,7 @@ function RailUtilityBar({
             variant="ghost"
             size="icon"
             data-testid="rail-search-btn"
-            aria-label="全局搜索"
+            aria-label={t('app.search')}
             onPointerEnter={() => prefetchModal('search')}
             onFocus={() => prefetchModal('search')}
             onClick={onOpenSearch}
@@ -323,7 +333,7 @@ function RailUtilityBar({
           </Button>
         </TooltipTrigger>
         <TooltipContent side="right" shortcut="⌘K">
-          全局搜索
+          {t('app.search')}
         </TooltipContent>
       </Tooltip>
 
@@ -336,7 +346,7 @@ function RailUtilityBar({
             variant="ghost"
             size="icon"
             data-testid="rail-guide-btn"
-            aria-label="使用指南与快捷键"
+            aria-label={t('app.guideAndShortcuts')}
             onPointerEnter={() => prefetchModal('guide')}
             onFocus={() => prefetchModal('guide')}
             onClick={onOpenGuide}
@@ -346,7 +356,7 @@ function RailUtilityBar({
           </Button>
         </TooltipTrigger>
         <TooltipContent side="right" shortcut="?">
-          使用指南
+          {t('app.guide')}
         </TooltipContent>
       </Tooltip>
 
@@ -356,7 +366,7 @@ function RailUtilityBar({
             variant="ghost"
             size="icon"
             data-testid="rail-settings-btn"
-            aria-label="打开设置"
+            aria-label={t('app.openSettings')}
             onPointerEnter={() => prefetchModal('settings')}
             onFocus={() => prefetchModal('settings')}
             onClick={onOpenSettings}
@@ -377,7 +387,7 @@ function RailUtilityBar({
           </Button>
         </TooltipTrigger>
         <TooltipContent side="right" shortcut="⌘,">
-          设置
+          {t('app.settings')}
         </TooltipContent>
       </Tooltip>
     </div>
@@ -386,6 +396,7 @@ function RailUtilityBar({
 
 /** Narrow 52px desktop icon rail hosting primary modules, sync feedback, search, theme, and settings. */
 export function DesktopIconRail() {
+  const { t } = useI18n();
   const { route, openSection } = useAppNavigation();
   const setSearchOpen = useAppStore((s) => s.setSearchOpen);
   const setSettingsOpen = useAppStore((s) => s.setSettingsOpen);
@@ -396,7 +407,7 @@ export function DesktopIconRail() {
   return (
     <TooltipProvider delayDuration={250}>
       <aside
-        aria-label="主模块导航栏"
+        aria-label={t('nav.mainRailAria')}
         data-testid="desktop-icon-rail"
         className="flex w-[52px] shrink-0 flex-col items-center justify-between border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] py-3 select-none"
       >

@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 import { damp } from '../../core/damp';
+import { useI18n } from '../../i18n';
 import { EASE_ENTER, EASE_EXIT, SPRING_DRAWER } from '../motion/presets';
 
 export interface SwipeableDrawerProps {
@@ -237,6 +238,7 @@ function DrawerBackdrop({
 }
 
 function DrawerCloseHeader({ ariaLabel }: { readonly ariaLabel: string }) {
+  const { t } = useI18n();
   return (
     <>
       <DialogPrimitive.Title className="sr-only">{ariaLabel}</DialogPrimitive.Title>
@@ -244,7 +246,7 @@ function DrawerCloseHeader({ ariaLabel }: { readonly ariaLabel: string }) {
         <DialogPrimitive.Close asChild>
           <button
             type="button"
-            aria-label="关闭导航抽屉"
+            aria-label={t('nav.closeDrawer')}
             onPointerDown={(e) => e.stopPropagation()}
             className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-muted)] transition-colors duration-[var(--dur-instant)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] focus-visible:outline-none"
           >

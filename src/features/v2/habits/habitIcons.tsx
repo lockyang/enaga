@@ -10,20 +10,23 @@ import {
   Sun,
   Target,
 } from 'lucide-react';
+import type { TranslationKey } from '../../../i18n';
 
-export const HABIT_ICON_OPTIONS: ReadonlyArray<{ readonly name: string; readonly label: string }> =
-  [
-    { name: 'Sparkles', label: '闪光' },
-    { name: 'Flame', label: '火焰' },
-    { name: 'BookOpen', label: '阅读' },
-    { name: 'Dumbbell', label: '运动' },
-    { name: 'Droplets', label: '饮水' },
-    { name: 'Sun', label: '早起' },
-    { name: 'Moon', label: '睡眠' },
-    { name: 'Heart', label: '健康' },
-    { name: 'Target', label: '目标' },
-    { name: 'Footprints', label: '步数' },
-  ];
+export const HABIT_ICON_OPTIONS: ReadonlyArray<{
+  readonly name: string;
+  readonly labelKey: TranslationKey;
+}> = [
+  { name: 'Sparkles', labelKey: 'habits.icon.sparkles' },
+  { name: 'Flame', labelKey: 'habits.icon.flame' },
+  { name: 'BookOpen', labelKey: 'habits.icon.bookOpen' },
+  { name: 'Dumbbell', labelKey: 'habits.icon.dumbbell' },
+  { name: 'Droplets', labelKey: 'habits.icon.droplets' },
+  { name: 'Sun', labelKey: 'habits.icon.sun' },
+  { name: 'Moon', labelKey: 'habits.icon.moon' },
+  { name: 'Heart', labelKey: 'habits.icon.heart' },
+  { name: 'Target', labelKey: 'habits.icon.target' },
+  { name: 'Footprints', labelKey: 'habits.icon.footprints' },
+];
 
 export function HabitIconGlyph({
   name,

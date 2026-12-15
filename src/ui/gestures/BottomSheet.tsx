@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { PointerEvent, ReactNode } from 'react';
 import { damp } from '../../core/damp';
+import { useI18n } from '../../i18n';
 import { useVisualViewport } from '../layout/useVisualViewport';
 import { ScrollShadowContainer } from '../primitives/ScrollShadowContainer';
 
@@ -207,6 +208,7 @@ function BottomSheetHeader({
   onPointerMove: (event: PointerEvent<HTMLDivElement>) => void;
   onPointerUp: (event: PointerEvent<HTMLDivElement>) => void;
 }) {
+  const { t } = useI18n();
   return (
     <div
       onPointerDown={onPointerDown}
@@ -227,12 +229,14 @@ function BottomSheetHeader({
           </h2>
         </DialogPrimitive.Title>
       ) : (
-        <DialogPrimitive.Title className="sr-only">{ariaLabel ?? '底部抽屉'}</DialogPrimitive.Title>
+        <DialogPrimitive.Title className="sr-only">
+          {ariaLabel ?? t('gesture.bottomSheetDefaultTitle')}
+        </DialogPrimitive.Title>
       )}
       <DialogPrimitive.Close asChild>
         <button
           type="button"
-          aria-label="关闭"
+          aria-label={t('common.close')}
           onPointerDown={(e) => e.stopPropagation()}
           className="absolute top-2 right-3 flex h-7 w-7 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-muted)] transition-colors duration-[var(--dur-instant)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] focus-visible:outline-none"
         >

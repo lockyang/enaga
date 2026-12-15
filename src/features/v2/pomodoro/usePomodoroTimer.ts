@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { repos } from '../../../db/singleton';
+import { t } from '../../../i18n';
 import { useAppStore } from '../../../state/appStore';
 import { syncController } from '../../../sync/syncRuntime';
 import {
@@ -171,7 +172,7 @@ function usePomodoroPersistence(
       });
       syncController.notifyLocalChange();
       setNote('');
-      useAppStore.getState().showToast({ message: '专注记录已保存' });
+      useAppStore.getState().showToast({ message: t('pomodoro.toast.saved') });
     },
     [mode, note, selectedTaskId, setNote],
   );
@@ -202,7 +203,7 @@ export function usePomodoroTimer(defaultWorkMinutes: number | undefined) {
     (startedAt: number, endedAt: number, durationSec: number) => {
       resetToIdle();
       void persistSession(startedAt, endedAt, durationSec).catch(() => {
-        useAppStore.getState().showToast({ message: '保存专注记录失败' });
+        useAppStore.getState().showToast({ message: t('pomodoro.toast.saveFailed') });
       });
     },
     [persistSession, resetToIdle],

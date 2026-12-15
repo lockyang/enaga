@@ -3,6 +3,7 @@ import { m } from 'motion/react';
 import { useState } from 'react';
 import type { FolderEntity, ListEntity } from '../../core/types';
 import { repos } from '../../db/singleton';
+import { useI18n } from '../../i18n';
 import { useAppNavigation } from '../../router/useAppNavigation';
 import { useAppStore } from '../../state/appStore';
 import { syncController } from '../../sync/syncRuntime';
@@ -38,6 +39,7 @@ function ListItemRow({
   readonly onOpen: () => void;
   readonly onEdit: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <div
       className={`group relative flex h-8 items-center justify-between rounded-[var(--radius-sm)] pr-1.5 transition-[background-color,color,transform] duration-[var(--dur-instant)] active:scale-[0.98] ${
@@ -75,7 +77,7 @@ function ListItemRow({
       <div className="relative z-10 flex items-center gap-1">
         <button
           type="button"
-          aria-label={`编辑清单 ${list.name}`}
+          aria-label={t('sidebar.editListAria', { name: list.name })}
           onClick={onEdit}
           className="hidden h-5 w-5 items-center justify-center rounded-[var(--radius-xs)] text-[var(--text-muted)] transition-transform duration-[var(--dur-instant)] group-hover:flex hover:bg-[var(--bg-canvas)] hover:text-[var(--text-primary)] active:scale-90"
         >
@@ -113,6 +115,7 @@ function FolderBranch({
   readonly onOpenList: (listId: string) => void;
   readonly onEditList: (list: ListEntity) => void;
 }) {
+  const { t } = useI18n();
   return (
     <div className="flex flex-col">
       <div className="group flex h-8 items-center justify-between rounded-[var(--radius-sm)] px-2 text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]">
@@ -135,7 +138,7 @@ function FolderBranch({
         <div className="flex items-center gap-1">
           <button
             type="button"
-            aria-label={`编辑文件夹 ${folder.name}`}
+            aria-label={t('sidebar.editFolderAria', { name: folder.name })}
             onClick={onEditFolder}
             className="hidden h-5 w-5 items-center justify-center rounded-[var(--radius-xs)] text-[var(--text-muted)] group-hover:flex hover:bg-[var(--bg-canvas)] hover:text-[var(--text-primary)]"
           >
@@ -180,15 +183,18 @@ function ListsTreeHeader({
   readonly onCreateFolder: () => void;
   readonly onCreateList: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <div className="mb-1 flex items-center justify-between px-2">
-      <span className="text-[11px] font-medium tracking-wide text-[var(--text-muted)]">清单</span>
+      <span className="text-[11px] font-medium tracking-wide text-[var(--text-muted)]">
+        {t('nav.lists')}
+      </span>
       <div className="flex items-center gap-0.5">
         <button
           type="button"
           data-testid="create-folder-btn"
-          aria-label="新建文件夹"
-          title="新建文件夹"
+          aria-label={t('sidebar.createFolder')}
+          title={t('sidebar.createFolder')}
           onClick={onCreateFolder}
           className="flex h-6 w-6 items-center justify-center rounded-[var(--radius-xs)] text-[var(--text-muted)] transition-[background-color,color,transform] duration-[var(--dur-instant)] ease-[var(--ease-spring)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] active:scale-90"
         >
@@ -197,8 +203,8 @@ function ListsTreeHeader({
         <button
           type="button"
           data-testid="create-list-btn"
-          aria-label="新建清单"
-          title="新建清单"
+          aria-label={t('sidebar.createList')}
+          title={t('sidebar.createList')}
           onClick={onCreateList}
           className="group flex h-6 w-6 items-center justify-center rounded-[var(--radius-xs)] text-[var(--text-muted)] transition-[background-color,color,transform] duration-[var(--dur-instant)] ease-[var(--ease-spring)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] active:scale-90"
         >
@@ -226,6 +232,7 @@ function ArchivedListsSection({
   readonly onOpenList: (listId: string) => void;
   readonly onEditList: (list: ListEntity) => void;
 }) {
+  const { t } = useI18n();
   const [showArchived, setShowArchived] = useState(false);
   if (archivedLists.length === 0) return null;
 
@@ -244,7 +251,7 @@ function ArchivedListsSection({
             }}
             className="h-3 w-3 shrink-0"
           />
-          <span>已归档清单</span>
+          <span>{t('sidebar.archivedLists')}</span>
         </span>
         <RollingNumber value={archivedLists.length} />
       </button>
@@ -284,6 +291,7 @@ export function SidebarListsTree({
   onEditFolder,
   onSelect,
 }: SidebarListsTreeProps) {
+  const { t } = useI18n();
   const { route, openList } = useAppNavigation();
   const resolvedTheme = useAppStore((state) => state.resolvedTheme);
 
@@ -309,7 +317,7 @@ export function SidebarListsTree({
   };
 
   return (
-    <section aria-label="自定义清单与文件夹" className="mt-4">
+    <section aria-label={t('sidebar.customListsAria')} className="mt-4">
       <ListsTreeHeader onCreateFolder={onCreateFolder} onCreateList={onCreateList} />
 
       <div className="flex flex-col gap-0.5">
@@ -343,7 +351,9 @@ export function SidebarListsTree({
         ))}
 
         {activeLists.length === 0 && folders.length === 0 ? (
-          <p className="px-2.5 py-1.5 text-[12px] text-[var(--text-muted)]">暂无自定义清单</p>
+          <p className="px-2.5 py-1.5 text-[12px] text-[var(--text-muted)]">
+            {t('sidebar.noCustomLists')}
+          </p>
         ) : null}
 
         <ArchivedListsSection

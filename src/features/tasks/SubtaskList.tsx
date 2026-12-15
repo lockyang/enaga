@@ -15,6 +15,7 @@ import { Input } from '../../components/ui/input';
 import { generateKeyBetween } from '../../core/fractionalIndex';
 import type { SubtaskItem } from '../../core/types';
 import { repos } from '../../db/singleton';
+import { useI18n } from '../../i18n';
 import { isImeComposing } from '../../lib/ime';
 import { SPRING_CHECK, SPRING_SNAPPY } from '../../ui/motion/presets';
 import { RollingNumber } from '../../ui/motion/RollingNumber';
@@ -84,6 +85,7 @@ function SubtaskCheckbox({
 }
 
 function SortableSubtaskRow({ subtask, onToggle, onRename, onDelete }: SortableSubtaskRowProps) {
+  const { t } = useI18n();
   const [draftTitle, setDraftTitle] = useState(subtask.title);
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: subtask.id,
@@ -108,7 +110,7 @@ function SortableSubtaskRow({ subtask, onToggle, onRename, onDelete }: SortableS
     >
       <button
         type="button"
-        aria-label="拖拽排序子任务"
+        aria-label={t('tasks.subtask.dragAria')}
         {...attributes}
         {...listeners}
         className="cursor-grab text-[var(--text-muted)] opacity-0 transition-opacity group-hover:opacity-100"
@@ -125,7 +127,7 @@ function SortableSubtaskRow({ subtask, onToggle, onRename, onDelete }: SortableS
       <Input
         variant="ghost"
         type="text"
-        aria-label="子任务标题"
+        aria-label={t('tasks.subtask.titleAria')}
         enterKeyHint="done"
         value={draftTitle}
         onChange={(e) => setDraftTitle(e.target.value)}
@@ -142,7 +144,7 @@ function SortableSubtaskRow({ subtask, onToggle, onRename, onDelete }: SortableS
 
       <button
         type="button"
-        aria-label="删除子任务"
+        aria-label={t('tasks.subtask.deleteAria')}
         onClick={() => onDelete(subtask.id)}
         className="text-[var(--text-muted)] opacity-0 transition-[opacity,color,transform] duration-[var(--dur-instant)] group-hover:opacity-100 hover:text-[var(--status-danger)] active:scale-90"
       >
@@ -153,6 +155,7 @@ function SortableSubtaskRow({ subtask, onToggle, onRename, onDelete }: SortableS
 }
 
 function AddSubtaskInput({ onAdd }: { onAdd: (title: string) => void }) {
+  const { t } = useI18n();
   const [title, setTitle] = useState('');
   const submit = () => {
     const trimmed = title.trim();
@@ -166,7 +169,7 @@ function AddSubtaskInput({ onAdd }: { onAdd: (title: string) => void }) {
       <Input
         variant="bare"
         type="text"
-        aria-label="添加子任务"
+        aria-label={t('tasks.subtask.addAria')}
         enterKeyHint="done"
         value={title}
         onChange={(e) => setTitle(e.target.value)}
@@ -176,7 +179,7 @@ function AddSubtaskInput({ onAdd }: { onAdd: (title: string) => void }) {
             submit();
           }
         }}
-        placeholder="添加子任务..."
+        placeholder={t('tasks.subtask.addPlaceholder')}
         className="text-[13px]"
       />
     </div>
@@ -205,6 +208,7 @@ async function reorderSubtasks(
 }
 
 export function SubtaskList({ taskId, subtasks, onMutated }: SubtaskListProps) {
+  const { t } = useI18n();
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
   const activeSubtasks = subtasks
     .filter((s) => s.deletedAt === null)
@@ -223,9 +227,11 @@ export function SubtaskList({ taskId, subtasks, onMutated }: SubtaskListProps) {
   };
 
   return (
-    <section aria-label="子任务" className="space-y-2">
+    <section aria-label={t('tasks.subtask.heading')} className="space-y-2">
       <div className="flex items-center justify-between">
-        <span className="text-[12px] font-medium text-[var(--text-secondary)]">子任务</span>
+        <span className="text-[12px] font-medium text-[var(--text-secondary)]">
+          {t('tasks.subtask.heading')}
+        </span>
         {activeSubtasks.length > 0 && (
           <span className="tabular-readout text-[11px] font-medium text-[var(--text-muted)]">
             <RollingNumber value={doneCount} />/{activeSubtasks.length}

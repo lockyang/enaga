@@ -1,4 +1,5 @@
 import type { Priority, TaskEntity } from '../../../core/types';
+import type { TranslationKey } from '../../../i18n';
 import { addDaysIso, diffDaysIso } from '../../tasks/taskDateUtils';
 
 export type QuadrantId = 'q1' | 'q2' | 'q3' | 'q4';
@@ -12,8 +13,8 @@ export interface QuadrantFilter {
 export interface QuadrantMeta {
   readonly id: QuadrantId;
   readonly code: string;
-  readonly title: string;
-  readonly subtitle: string;
+  readonly titleKey: TranslationKey;
+  readonly subtitleKey: TranslationKey;
   readonly dotColor: string;
   readonly badgeBg: string;
   readonly badgeText: string;
@@ -23,8 +24,8 @@ export const QUADRANT_META: readonly QuadrantMeta[] = [
   {
     id: 'q1',
     code: 'I',
-    title: '重要且紧急',
-    subtitle: '立即处理',
+    titleKey: 'eisenhower.q1.title',
+    subtitleKey: 'eisenhower.q1.subtitle',
     dotColor: 'var(--priority-high)',
     badgeBg: 'var(--priority-high-bg)',
     badgeText: 'var(--priority-high)',
@@ -32,8 +33,8 @@ export const QUADRANT_META: readonly QuadrantMeta[] = [
   {
     id: 'q2',
     code: 'II',
-    title: '重要不紧急',
-    subtitle: '计划安排',
+    titleKey: 'eisenhower.q2.title',
+    subtitleKey: 'eisenhower.q2.subtitle',
     dotColor: 'var(--priority-medium)',
     badgeBg: 'var(--priority-medium-bg)',
     badgeText: 'var(--priority-medium)',
@@ -41,8 +42,8 @@ export const QUADRANT_META: readonly QuadrantMeta[] = [
   {
     id: 'q3',
     code: 'III',
-    title: '紧急不重要',
-    subtitle: '委托或快办',
+    titleKey: 'eisenhower.q3.title',
+    subtitleKey: 'eisenhower.q3.subtitle',
     dotColor: 'var(--priority-low)',
     badgeBg: 'var(--priority-low-bg)',
     badgeText: 'var(--priority-low)',
@@ -50,8 +51,8 @@ export const QUADRANT_META: readonly QuadrantMeta[] = [
   {
     id: 'q4',
     code: 'IV',
-    title: '不重要不紧急',
-    subtitle: '延后或减少',
+    titleKey: 'eisenhower.q4.title',
+    subtitleKey: 'eisenhower.q4.subtitle',
     dotColor: 'var(--priority-none)',
     badgeBg: 'var(--priority-none-bg)',
     badgeText: 'var(--text-secondary)',

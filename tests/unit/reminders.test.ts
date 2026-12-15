@@ -7,6 +7,7 @@ import {
   computeDueEpochMs,
   DEFAULT_TIMED_REMINDERS,
   formatReminderOffset,
+  getReminderPresets,
   isTimestampInQuietHours,
   normalizeReminders,
   REMINDER_PRESETS,
@@ -16,6 +17,7 @@ import { advanceRepeatingTask } from '../../src/core/repeat';
 import type { DriveActiveSnapshot, TaskEntity } from '../../src/core/types';
 import { EnagaDatabase } from '../../src/db/dexie';
 import { createRepositories } from '../../src/db/repositories';
+import { setRuntimeLocale } from '../../src/i18n/core';
 
 function makeTask(overrides: Partial<TaskEntity> & { id: string }): TaskEntity {
   return {
@@ -45,9 +47,29 @@ function makeTask(overrides: Partial<TaskEntity> & { id: string }): TaskEntity {
 }
 
 describe('reminders core helpers', () => {
+  afterEach(() => {
+    setRuntimeLocale('en');
+  });
+
   it('exposes expected default and preset constants', () => {
     expect(DEFAULT_TIMED_REMINDERS).toEqual([30]);
     expect(REMINDER_PRESETS.map((p) => p.minutes)).toEqual([0, 5, 15, 30, 60, 1440]);
+    expect(getReminderPresets('en').map((p) => p.label)).toEqual([
+      'On time',
+      '5 min early',
+      '15 min early',
+      '30 min early',
+      '1 hr early',
+      '1 day early',
+    ]);
+    expect(getReminderPresets('zh-CN').map((p) => p.shortLabel)).toEqual([
+      '准时',
+      '提前 5m',
+      '提前 15m',
+      '提前 30m',
+      '提前 1h',
+      '提前 1d',
+    ]);
   });
 
   it('normalizes reminder offsets by filtering, deduplicating, and sorting ascending', () => {
@@ -58,7 +80,16 @@ describe('reminders core helpers', () => {
     ).toEqual([0, 15, 60, 43200]);
   });
 
-  it('formats reminder offsets cleanly', () => {
+  it('formats reminder offsets cleanly in both en and zh-CN', () => {
+    expect(formatReminderOffset(0)).toBe('On time');
+    expect(formatReminderOffset(5)).toBe('5 min early');
+    expect(formatReminderOffset(30)).toBe('30 min early');
+    expect(formatReminderOffset(60)).toBe('1 hr early');
+    expect(formatReminderOffset(120)).toBe('2 hrs early');
+    expect(formatReminderOffset(1440)).toBe('1 day early');
+    expect(formatReminderOffset(2880)).toBe('2 days early');
+
+    setRuntimeLocale('zh-CN');
     expect(formatReminderOffset(0)).toBe('准时');
     expect(formatReminderOffset(5)).toBe('提前 5 分钟');
     expect(formatReminderOffset(30)).toBe('提前 30 分钟');

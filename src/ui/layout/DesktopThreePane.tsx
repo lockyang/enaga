@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react';
 import type { TaskEntity } from '../../core/types';
 import { SidebarContent } from '../../features/sidebar/SidebarContent';
 import { TaskDetailPanel } from '../../features/tasks/TaskDetailPanel';
+import { useI18n } from '../../i18n';
 import type { AppLayoutOutletContext } from '../../router/layoutContext';
 import { useAppNavigation } from '../../router/useAppNavigation';
 import { useAppStore } from '../../state/appStore';
@@ -16,11 +17,12 @@ interface DesktopThreePaneProps {
 }
 
 function TabletNavDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { t } = useI18n();
   return (
     <SwipeableDrawer
       open={open}
       onClose={onClose}
-      ariaLabel="平板导航抽屉"
+      ariaLabel={t('nav.tabletDrawerAria')}
       widthPx={250}
       asideClassName="relative z-10 h-full w-[250px] border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)]"
     >
@@ -34,6 +36,7 @@ export function DesktopThreePane({
   quickAddInputRef,
   onVisibleTasksChange,
 }: DesktopThreePaneProps) {
+  const { t } = useI18n();
   const { route } = useAppNavigation();
   const sidebarOpen = useAppStore((s) => s.sidebarOpen);
   const toggleSidebar = useAppStore((s) => s.toggleSidebar);
@@ -65,7 +68,7 @@ export function DesktopThreePane({
 
       {!isTablet && (
         <aside
-          aria-label="桌面导航栏"
+          aria-label={t('nav.desktopSidebarAria')}
           inert={!showListSidebar}
           className={`shrink-0 overflow-hidden border-[var(--border-subtle)] bg-[var(--bg-sidebar)] motion-safe:transition-[width] motion-safe:duration-[220ms] motion-safe:ease-[var(--ease-standard)] ${
             showListSidebar ? 'w-[230px] border-r' : 'w-0 border-r-0'

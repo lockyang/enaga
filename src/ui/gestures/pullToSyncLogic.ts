@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import { useAppStore } from '../../state/appStore';
 import { syncController } from '../../sync/syncRuntime';
 
@@ -16,7 +17,7 @@ export async function triggerPullToSync(): Promise<void> {
   const { status, user } = syncController.getState();
   if ((status === 'unauthenticated' || status === 'auth_required') && !user) {
     useAppStore.getState().showToast({
-      message: '未连接 Google Drive，可在设置中开启云同步',
+      message: t('gesture.pullNoDriveToast'),
     });
     return;
   }

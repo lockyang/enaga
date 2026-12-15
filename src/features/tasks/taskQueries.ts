@@ -1,5 +1,6 @@
 import { INBOX_LIST_ID, type ListEntity, type TagEntity, type TaskEntity } from '../../core/types';
 import type { SmartViewType } from '../../db/repositories';
+import { getLocale, t, type ResolvedLocale } from '../../i18n';
 import { addDaysIso, getNext7DaysGroupLabel } from './taskDateUtils';
 
 export type TaskSortBy = 'manual' | 'dueDate' | 'priority' | 'title';
@@ -26,7 +27,12 @@ function compareStrings(a: string, b: string): number {
   return a < b ? -1 : 1;
 }
 
-export function sortTasks(tasks: readonly TaskEntity[], sortBy: TaskSortBy): TaskEntity[] {
+export function sortTasks(
+  tasks: readonly TaskEntity[],
+  sortBy: TaskSortBy,
+  locale?: ResolvedLocale,
+): TaskEntity[] {
+  const collatorLocale = (locale ?? getLocale()) === 'zh-CN' ? 'zh-Hans-CN' : 'en';
   return tasks.toSorted((a, b) => {
     if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
     if (sortBy === 'priority' && a.priority !== b.priority) {
@@ -38,7 +44,7 @@ export function sortTasks(tasks: readonly TaskEntity[], sortBy: TaskSortBy): Tas
       return compareStrings(a.dueDate, b.dueDate);
     }
     if (sortBy === 'title') {
-      const titleCmp = a.title.localeCompare(b.title, 'zh-Hans-CN');
+      const titleCmp = a.title.localeCompare(b.title, collatorLocale);
       if (titleCmp !== 0) return titleCmp;
     }
     const orderCmp = compareStrings(a.sortOrder, b.sortOrder);
@@ -50,28 +56,32 @@ export function getViewTitle(
   query: Pick<TaskViewQuery, 'activeView' | 'activeListId' | 'activeTagId'>,
   lists: readonly ListEntity[],
   tags: readonly TagEntity[],
+  locale?: ResolvedLocale,
 ): string {
   if (query.activeListId) {
-    if (query.activeListId === INBOX_LIST_ID) return '收集箱';
-    return lists.find((list) => list.id === query.activeListId)?.name ?? '清单';
+    if (query.activeListId === INBOX_LIST_ID) return t('tasks.view.inbox', undefined, locale);
+    return (
+      lists.find((list) => list.id === query.activeListId)?.name ??
+      t('tasks.view.listFallback', undefined, locale)
+    );
   }
   if (query.activeTagId) {
     const tag = tags.find((t) => t.id === query.activeTagId);
-    return tag ? `#${tag.name}` : '标签';
+    return tag ? `#${tag.name}` : t('tasks.view.tagFallback', undefined, locale);
   }
   switch (query.activeView) {
     case 'inbox':
-      return '收集箱';
+      return t('tasks.view.inbox', undefined, locale);
     case 'today':
-      return '今天';
+      return t('tasks.view.today', undefined, locale);
     case 'next7':
-      return '最近 7 天';
+      return t('tasks.view.next7', undefined, locale);
     case 'all':
-      return '全部';
+      return t('tasks.view.all', undefined, locale);
     case 'completed':
-      return '已完成';
+      return t('tasks.view.completed', undefined, locale);
     case 'trash':
-      return '垃圾桶';
+      return t('tasks.view.trash', undefined, locale);
   }
 }
 
@@ -117,12 +127,16 @@ export function buildTaskGroups(
   allTasks: readonly TaskEntity[],
   lists: readonly ListEntity[],
   query: TaskViewQuery,
+  locale?: ResolvedLocale,
 ): { groups: TaskGroup[]; flatTasks: TaskEntity[] } {
   const filtered = filterTasksForView(allTasks, query);
 
   if (!query.activeListId && !query.activeTagId && query.activeView === 'trash') {
     const sorted = filtered.toSorted((a, b) => (b.deletedAt ?? 0) - (a.deletedAt ?? 0));
-    return { groups: [{ id: 'trash', title: '已删除任务', tasks: sorted }], flatTasks: sorted };
+    return {
+      groups: [{ id: 'trash', title: t('tasks.group.deleted', undefined, locale), tasks: sorted }],
+      flatTasks: sorted,
+    };
   }
 
   if (!query.activeListId && !query.activeTagId && query.activeView === 'completed') {
@@ -130,23 +144,30 @@ export function buildTaskGroups(
       (a, b) => (b.completedAt ?? b.updatedAt) - (a.completedAt ?? a.updatedAt),
     );
     return {
-      groups: [{ id: 'completed', title: '近 90 天已完成', tasks: sorted }],
+      groups: [
+        { id: 'completed', title: t('tasks.group.completed90d', undefined, locale), tasks: sorted },
+      ],
       flatTasks: sorted,
     };
   }
 
-  const sorted = sortTasks(filtered, query.sortBy);
+  const sorted = sortTasks(filtered, query.sortBy, locale);
 
   if (!query.activeListId && !query.activeTagId && query.activeView === 'today') {
     const overdue = sorted.filter((t) => t.dueDate !== null && t.dueDate < query.todayIso);
     const today = sorted.filter((t) => t.dueDate === query.todayIso);
     const groups: TaskGroup[] = [];
     if (overdue.length > 0) {
-      groups.push({ id: 'overdue', title: '已过期', tasks: overdue, isOverdue: true });
+      groups.push({
+        id: 'overdue',
+        title: t('due.overdue', undefined, locale),
+        tasks: overdue,
+        isOverdue: true,
+      });
     }
     groups.push({
       id: 'today',
-      title: '今天',
+      title: t('due.today', undefined, locale),
       tasks: today,
       dropPatch: { dueDate: query.todayIso },
     });
@@ -169,7 +190,7 @@ export function buildTaskGroups(
       if (tasks.length > 0 || dateStr === query.todayIso) {
         groups.push({
           id: `day-${dateStr}`,
-          title: getNext7DaysGroupLabel(dateStr, query.todayIso),
+          title: getNext7DaysGroupLabel(dateStr, query.todayIso, locale),
           tasks,
           dropPatch: { dueDate: dateStr },
         });
@@ -188,7 +209,10 @@ export function buildTaskGroups(
     }
     const groups: TaskGroup[] = [];
     for (const [listId, tasks] of byList.entries()) {
-      const title = listId === INBOX_LIST_ID ? '收集箱' : (listMap.get(listId) ?? '其他清单');
+      const title =
+        listId === INBOX_LIST_ID
+          ? t('tasks.view.inbox', undefined, locale)
+          : (listMap.get(listId) ?? t('tasks.group.otherList', undefined, locale));
       groups.push({ id: `list-${listId}`, title, tasks, dropPatch: { listId } });
     }
     return { groups, flatTasks: groups.flatMap((g) => g.tasks) };

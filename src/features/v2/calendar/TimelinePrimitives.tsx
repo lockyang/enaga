@@ -1,6 +1,7 @@
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import type { CSSProperties, PointerEventHandler } from 'react';
 import type { Priority, TaskEntity } from '../../../core/types';
+import { useI18n } from '../../../i18n';
 import { completeTaskWithRepeatAndUndo } from '../../tasks/taskActions';
 import { CalendarTaskChip } from './CalendarTaskChip';
 import { useDampedResize } from './calendarDurations';
@@ -182,11 +183,14 @@ function TimedTaskHeader({
   endTime: string;
   isCompleted: boolean;
 }) {
+  const { t } = useI18n();
   return (
     <div className="relative z-10 flex min-w-0 items-center gap-1">
       <button
         type="button"
-        aria-label={isCompleted ? '标记为未完成' : '标记为已完成'}
+        aria-label={
+          isCompleted ? t('calendar.task.markIncomplete') : t('calendar.task.markComplete')
+        }
         onPointerDown={(e) => e.stopPropagation()}
         onClick={(e) => {
           e.stopPropagation();
@@ -216,11 +220,12 @@ function TimedTaskResizeHandle({
   dampedDeltaPx: number;
   onPointerDown: PointerEventHandler<HTMLDivElement>;
 }) {
+  const { t } = useI18n();
   return (
     <div
       role="separator"
       aria-orientation="horizontal"
-      aria-label="调整任务时长"
+      aria-label={t('calendar.timeline.resizeDuration')}
       data-testid={`calendar-resize-${taskId}`}
       onPointerDown={onPointerDown}
       onClick={(e) => e.stopPropagation()}

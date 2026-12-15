@@ -19,6 +19,7 @@ import {
 import { generateKeyBetween } from '../../core/fractionalIndex';
 import type { FolderEntity, ListEntity } from '../../core/types';
 import { db, repos } from '../../db/singleton';
+import { useI18n, type TranslationKey } from '../../i18n';
 import { useAppNavigation } from '../../router/useAppNavigation';
 import { useAppStore } from '../../state/appStore';
 import { syncController } from '../../sync/syncRuntime';
@@ -35,11 +36,14 @@ interface ListDialogProps {
 
 const NO_FOLDER_VALUE = '__none__';
 
-const SORT_OPTIONS: readonly { readonly value: ListEntity['sortBy']; readonly label: string }[] = [
-  { value: 'manual', label: '手动排序' },
-  { value: 'dueDate', label: '按截止日期' },
-  { value: 'priority', label: '按优先级' },
-  { value: 'title', label: '按标题' },
+const SORT_OPTIONS: readonly {
+  readonly value: ListEntity['sortBy'];
+  readonly labelKey: TranslationKey;
+}[] = [
+  { value: 'manual', labelKey: 'sidebar.sortManual' },
+  { value: 'dueDate', labelKey: 'sidebar.sortDueDate' },
+  { value: 'priority', labelKey: 'sidebar.sortPriority' },
+  { value: 'title', labelKey: 'sidebar.sortTitle' },
 ];
 
 async function saveListEntity(
@@ -83,6 +87,7 @@ function ListDialogActions({
   readonly onToggleArchive: () => void;
   readonly onDelete: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <div className="mt-2 flex items-center justify-between border-t border-[var(--border-subtle)] pt-3">
       {list ? (
@@ -98,12 +103,12 @@ function ListDialogActions({
             {list.archived ? (
               <>
                 <ArchiveRestore className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>取消归档</span>
+                <span>{t('common.unarchive')}</span>
               </>
             ) : (
               <>
                 <Archive className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>归档</span>
+                <span>{t('common.archive')}</span>
               </>
             )}
           </Button>
@@ -116,7 +121,7 @@ function ListDialogActions({
             className="h-8 gap-1.5 text-[12px] text-[var(--status-danger)] hover:bg-[var(--priority-high-bg)] hover:text-[var(--status-danger)]"
           >
             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>删除</span>
+            <span>{t('common.delete')}</span>
           </Button>
         </div>
       ) : (
@@ -126,11 +131,11 @@ function ListDialogActions({
       <div className="flex items-center gap-2">
         <DialogClose asChild>
           <Button type="button" variant="ghost" className="text-[13px]">
-            取消
+            {t('common.cancel')}
           </Button>
         </DialogClose>
         <Button type="submit" disabled={!canSubmit} className="px-3.5 text-[13px]">
-          {list ? '保存' : '创建'}
+          {list ? t('common.save') : t('common.create')}
         </Button>
       </div>
     </div>
@@ -158,10 +163,11 @@ function ListDialogFields({
   readonly onFolderChange: (value: string | null) => void;
   readonly onSortByChange: (value: ListEntity['sortBy']) => void;
 }) {
+  const { t } = useI18n();
   return (
     <>
       <label className="flex flex-col gap-1.5 text-[12px] font-medium text-[var(--text-secondary)]">
-        <span>清单名称</span>
+        <span>{t('sidebar.listName')}</span>
         <Input
           type="text"
           autoFocus
@@ -169,28 +175,32 @@ function ListDialogFields({
           maxLength={60}
           value={name}
           onChange={(e) => onNameChange(e.target.value)}
-          placeholder="例如：工作项目、购物清单"
+          placeholder={t('sidebar.listNamePlaceholder')}
           className="h-9 text-[14px]"
         />
       </label>
 
       <div className="flex flex-col gap-1.5">
-        <span className="text-[12px] font-medium text-[var(--text-secondary)]">主题颜色</span>
+        <span className="text-[12px] font-medium text-[var(--text-secondary)]">
+          {t('sidebar.themeColor')}
+        </span>
         <ColorPickerRow value={color} onChange={onColorChange} />
       </div>
 
       <div className="grid grid-cols-2 gap-3">
         <div className="flex flex-col gap-1.5">
-          <span className="text-[12px] font-medium text-[var(--text-secondary)]">所属文件夹</span>
+          <span className="text-[12px] font-medium text-[var(--text-secondary)]">
+            {t('sidebar.parentFolder')}
+          </span>
           <Select
             value={folderId ?? NO_FOLDER_VALUE}
             onValueChange={(value) => onFolderChange(value === NO_FOLDER_VALUE ? null : value)}
           >
-            <SelectTrigger aria-label="所属文件夹" className="h-9">
+            <SelectTrigger aria-label={t('sidebar.parentFolder')} className="h-9">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={NO_FOLDER_VALUE}>无文件夹</SelectItem>
+              <SelectItem value={NO_FOLDER_VALUE}>{t('sidebar.noFolder')}</SelectItem>
               {folders.map((folder) => (
                 <SelectItem key={folder.id} value={folder.id}>
                   {folder.name}
@@ -201,18 +211,20 @@ function ListDialogFields({
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <span className="text-[12px] font-medium text-[var(--text-secondary)]">默认排序</span>
+          <span className="text-[12px] font-medium text-[var(--text-secondary)]">
+            {t('sidebar.defaultSort')}
+          </span>
           <Select
             value={sortBy}
             onValueChange={(value) => onSortByChange(value as ListEntity['sortBy'])}
           >
-            <SelectTrigger aria-label="默认排序" className="h-9">
+            <SelectTrigger aria-label={t('sidebar.defaultSort')} className="h-9">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               {SORT_OPTIONS.map((option) => (
                 <SelectItem key={option.value} value={option.value}>
-                  {option.label}
+                  {t(option.labelKey)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -234,6 +246,7 @@ function ListDialogForm({
   readonly existingLists: readonly ListEntity[];
   readonly onClose: () => void;
 }) {
+  const { t } = useI18n();
   const { route, openSmartView, openList } = useAppNavigation();
   const activeListId = route.activeListId;
   const showToast = useAppStore((state) => state.showToast);
@@ -271,7 +284,9 @@ function ListDialogForm({
       if (nextArchived && activeListId === list.id) openSmartView('today');
       syncController.notifyLocalChange();
       showToast({
-        message: nextArchived ? `已归档清单「${list.name}」` : `已恢复清单「${list.name}」`,
+        message: nextArchived
+          ? t('sidebar.listArchived', { name: list.name })
+          : t('sidebar.listUnarchived', { name: list.name }),
       });
       onClose();
     } finally {
@@ -285,7 +300,7 @@ function ListDialogForm({
     try {
       await softDeleteListAndTasks(list.id);
       if (activeListId === list.id) openSmartView('today');
-      showToast({ message: `已删除清单「${list.name}」` });
+      showToast({ message: t('sidebar.listDeleted', { name: list.name }) });
       onClose();
     } finally {
       setSaving(false);
@@ -317,11 +332,14 @@ function ListDialogForm({
 }
 
 export function ListDialog({ open, onOpenChange, list, folders, existingLists }: ListDialogProps) {
+  const { t } = useI18n();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent aria-describedby={undefined} className="max-w-md">
         <DialogHeader className="mb-4">
-          <DialogTitle className="text-[16px]">{list ? '编辑清单' : '新建清单'}</DialogTitle>
+          <DialogTitle className="text-[16px]">
+            {list ? t('sidebar.editList') : t('sidebar.createList')}
+          </DialogTitle>
         </DialogHeader>
 
         {open ? (

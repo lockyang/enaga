@@ -1,4 +1,5 @@
 import type { PendingReminderItem } from '../core/reminders';
+import { t } from '../i18n';
 
 export const PUSH_TOKEN_KEY = 'enaga:push-token';
 export const PUSH_ACTIVE_FLAG_KEY = 'enaga:push-configured';
@@ -178,7 +179,7 @@ export async function savePushConfig(
     'PUT',
     patch,
     authenticated,
-    '保存推送配置失败',
+    t('push.client.saveConfigFailed'),
   );
   const hasEp = (await getCurrentDevicePushEndpoint()) !== null;
   setActivePushSetup(
@@ -190,15 +191,15 @@ export async function savePushConfig(
 export async function subscribeCurrentDeviceWebPush(
   authenticated: boolean,
 ): Promise<{ subscriptionCount: number }> {
-  if (!detectPushSupport().supported) throw new Error('当前环境不支持 Web Push 通知');
+  if (!detectPushSupport().supported) throw new Error(t('push.client.unsupported'));
   const vapidRes = await fetch('/api/push/vapid-key', { credentials: 'same-origin' });
   const vapid = vapidRes.ok
     ? ((await vapidRes.json()) as { configured?: boolean; publicKey?: string | null })
     : null;
-  if (!vapid?.configured || !vapid.publicKey) throw new Error('服务端尚未配置 Web Push VAPID 密钥');
+  if (!vapid?.configured || !vapid.publicKey) throw new Error(t('push.client.missingVapid'));
   const perm =
     Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
-  if (perm !== 'granted') throw new Error('未获得系统通知权限');
+  if (perm !== 'granted') throw new Error(t('push.client.permissionDenied'));
   const reg = await navigator.serviceWorker.ready;
   const sub =
     (await reg.pushManager.getSubscription()) ??
@@ -212,7 +213,7 @@ export async function subscribeCurrentDeviceWebPush(
     'POST',
     { subscription: { endpoint: sub.endpoint, keys: sub.toJSON().keys }, deviceLabel },
     authenticated,
-    '注册推送订阅失败',
+    t('push.client.subscribeFailed'),
   );
   await savePushConfig({ webPushEnabled: true }, authenticated);
   setActivePushSetup(true);
@@ -234,7 +235,7 @@ export async function unsubscribeCurrentDeviceWebPush(
     'POST',
     { endpoint },
     authenticated,
-    '取消推送订阅失败',
+    t('push.client.unsubscribeFailed'),
   );
   await fetchPushConfig(authenticated).catch(() => null);
   return { subscriptionCount };
@@ -246,7 +247,7 @@ export async function sendTestPush(authenticated: boolean): Promise<PushTestResu
     'POST',
     undefined,
     authenticated,
-    '发送测试推送失败',
+    t('push.client.testFailed'),
   );
   if (data.results) return data.results;
   return {
@@ -265,5 +266,5 @@ export async function syncUpcomingRemindersToServer(
   },
   authenticated: boolean,
 ): Promise<void> {
-  await pushJson('/api/push/sync', 'POST', payload, authenticated, '同步提醒计划失败');
+  await pushJson('/api/push/sync', 'POST', payload, authenticated, t('push.client.syncFailed'));
 }

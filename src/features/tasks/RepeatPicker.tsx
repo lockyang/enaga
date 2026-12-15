@@ -11,15 +11,19 @@ import {
   SelectValue,
 } from '../../components/ui/select';
 import { Separator } from '../../components/ui/separator';
-import {
-  findNextSolarForLunar,
-  formatLunarMonth,
-  getLunarLeapMonth,
-  getLunarMonthDays,
-  solarToLunar,
-} from '../../core/lunar';
 import type { RepeatCalendar, RepeatRule } from '../../core/types';
+import { useI18n } from '../../i18n';
 import { buildLunarDayOptions, LunarSelectColumn } from './LunarDatePicker';
+import {
+  FREQ_OPTIONS,
+  LUNAR_MONTH_OPTIONS,
+  WEEKDAY_MINI_KEYS,
+  buildPresetRule,
+  buildSwitchedCalendarRule,
+  computeNextSolarPreview,
+  doesSolarMatchLunarRule,
+  toggleWeekday,
+} from './repeatPickerUtils';
 import { formatRepeatSummary } from './taskDateUtils';
 import { useTodayIso } from './useTodayIso';
 
@@ -32,134 +36,6 @@ interface RepeatPickerProps {
     | undefined;
 }
 
-const FREQ_OPTIONS: ReadonlyArray<{ value: RepeatRule['freq']; label: string }> = [
-  { value: 'DAILY', label: '每天' },
-  { value: 'WEEKLY', label: '每周' },
-  { value: 'MONTHLY', label: '每月' },
-  { value: 'YEARLY', label: '每年' },
-];
-
-const WEEKDAY_LABELS = ['日', '一', '二', '三', '四', '五', '六'] as const;
-const LUNAR_MONTH_OPTIONS = Array.from({ length: 12 }, (_, i) => ({
-  value: String(i + 1),
-  label: formatLunarMonth(i + 1, false),
-}));
-const LUNAR_DAY_OPTIONS = buildLunarDayOptions(30);
-
-function toggleWeekday(current: number[] | undefined, day: number): number[] {
-  const set = new Set(current ?? []);
-  if (set.has(day)) set.delete(day);
-  else set.add(day);
-  return [...set].sort((a, b) => a - b);
-}
-
-function computeNextSolarPreview(rule: RepeatRule, todayIso: string): string | null {
-  if (rule.calendar !== 'LUNAR') return null;
-  if (rule.freq === 'YEARLY') {
-    return findNextSolarForLunar({
-      fromSolarIso: todayIso,
-      lunarMonth: rule.lunarMonth ?? 1,
-      lunarDay: rule.lunarDay ?? 1,
-      isLeapMonth: Boolean(rule.lunarIsLeapMonth),
-      inclusive: true,
-    });
-  }
-  if (rule.freq === 'MONTHLY') {
-    return findNextSolarForLunar({
-      fromSolarIso: todayIso,
-      lunarDay: rule.lunarDay ?? 1,
-      inclusive: true,
-    });
-  }
-  return null;
-}
-
-function doesSolarMatchLunarRule(
-  solarIso: string | null | undefined,
-  todayIso: string,
-  rule: RepeatRule,
-): boolean {
-  if (!solarIso || solarIso < todayIso || rule.calendar !== 'LUNAR') return false;
-  const lunar = solarToLunar(solarIso);
-  if (!lunar) return false;
-  const targetDay = rule.lunarDay ?? 1;
-  const monthDays = getLunarMonthDays(lunar.year, lunar.month, lunar.isLeapMonth);
-  const expectedDay = targetDay === -1 ? monthDays : Math.min(targetDay, monthDays);
-  if (lunar.day !== expectedDay) return false;
-  if (rule.freq === 'YEARLY') {
-    const targetMonth = rule.lunarMonth ?? 1;
-    const expectLeap =
-      Boolean(rule.lunarIsLeapMonth) && getLunarLeapMonth(lunar.year) === targetMonth;
-    return lunar.month === targetMonth && lunar.isLeapMonth === expectLeap;
-  }
-  return true;
-}
-
-function buildSwitchedCalendarRule(
-  value: RepeatRule,
-  nextCalendar: RepeatCalendar,
-  dueDate: string | null | undefined,
-  todayIso: string,
-): RepeatRule {
-  if (nextCalendar === 'SOLAR') {
-    const fallbackDay = Number(todayIso.slice(8, 10)) || 1;
-    return {
-      ...value,
-      calendar: 'SOLAR',
-      lunarMonth: undefined,
-      lunarDay: undefined,
-      lunarIsLeapMonth: undefined,
-      byMonthDay: value.freq === 'MONTHLY' ? (value.byMonthDay ?? fallbackDay) : undefined,
-    };
-  }
-  const baseLunar = solarToLunar(dueDate ?? todayIso) ?? {
-    year: 2025,
-    month: 1,
-    day: 1,
-    isLeapMonth: false,
-  };
-  return {
-    ...value,
-    calendar: 'LUNAR',
-    byMonthDay: undefined,
-    lunarDay: value.lunarDay ?? baseLunar.day,
-    lunarMonth: value.freq === 'YEARLY' ? (value.lunarMonth ?? baseLunar.month) : undefined,
-    lunarIsLeapMonth:
-      value.freq === 'YEARLY' ? (value.lunarIsLeapMonth ?? baseLunar.isLeapMonth) : undefined,
-  };
-}
-
-function buildPresetRule(
-  freq: RepeatRule['freq'],
-  current: RepeatRule | null,
-  dueDate: string | null | undefined,
-  todayIso: string,
-): RepeatRule {
-  if ((freq === 'MONTHLY' || freq === 'YEARLY') && current?.calendar === 'LUNAR') {
-    const baseLunar = solarToLunar(dueDate ?? todayIso);
-    return {
-      freq,
-      interval: current.interval,
-      anchor: current.anchor,
-      calendar: 'LUNAR',
-      lunarDay: current.lunarDay ?? baseLunar?.day ?? 1,
-      lunarMonth: freq === 'YEARLY' ? (current.lunarMonth ?? baseLunar?.month ?? 1) : undefined,
-      lunarIsLeapMonth:
-        freq === 'YEARLY'
-          ? (current.lunarIsLeapMonth ?? baseLunar?.isLeapMonth ?? false)
-          : undefined,
-    };
-  }
-  const todayDate = new Date(`${todayIso}T00:00:00Z`);
-  return {
-    freq,
-    interval: current?.interval ?? 1,
-    anchor: current?.anchor ?? 'SCHEDULE',
-    byWeekday: freq === 'WEEKLY' ? (current?.byWeekday ?? [todayDate.getUTCDay()]) : undefined,
-    byMonthDay: freq === 'MONTHLY' ? (current?.byMonthDay ?? todayDate.getUTCDate()) : undefined,
-  };
-}
-
 function RepeatCalendarSwitcher({
   calendar,
   onSelect,
@@ -167,10 +43,11 @@ function RepeatCalendarSwitcher({
   calendar: RepeatCalendar;
   onSelect: (next: RepeatCalendar) => void;
 }) {
+  const { t } = useI18n();
   return (
     <div
       role="group"
-      aria-label="重复日历类型"
+      aria-label={t('repeat.calendarTypeAria')}
       className="grid grid-cols-2 gap-1 rounded-[var(--radius-sm)] bg-[var(--bg-hover)] p-0.5"
     >
       {(['SOLAR', 'LUNAR'] as const).map((mode) => {
@@ -191,7 +68,7 @@ function RepeatCalendarSwitcher({
                 : 'text-[var(--text-secondary)]'
             }`}
           >
-            {mode === 'SOLAR' ? '公历' : '农历'}
+            {mode === 'SOLAR' ? t('due.solar') : t('due.lunar')}
           </Button>
         );
       })}
@@ -208,17 +85,21 @@ function RepeatLunarControls({
   todayIso: string;
   onUpdateRule: (next: RepeatRule, syncDueDate: boolean) => void;
 }) {
+  const { locale, t } = useI18n();
   const isLeap = Boolean(value.lunarIsLeapMonth);
   const nextSolarPreview = computeNextSolarPreview(value, todayIso);
+  const lunarDayOptions = buildLunarDayOptions(30, locale);
 
   return (
     <div className="space-y-2">
       {value.freq === 'YEARLY' && (
         <div className="flex items-center justify-between gap-2 text-[12px]">
-          <span className="shrink-0 text-[var(--text-secondary)]">农历月</span>
+          <span className="shrink-0 text-[var(--text-secondary)]">
+            {t('repeat.lunarMonthLabel')}
+          </span>
           <div className="flex items-center gap-1.5">
             <LunarSelectColumn
-              ariaLabel="重复农历月份"
+              ariaLabel={t('repeat.lunarMonthAria')}
               testId="repeat-lunar-month-select"
               value={String(value.lunarMonth ?? 1)}
               options={LUNAR_MONTH_OPTIONS}
@@ -235,19 +116,19 @@ function RepeatLunarControls({
                 isLeap ? '' : 'bg-[var(--bg-hover)] text-[var(--text-secondary)]'
               }`}
             >
-              闰月
+              {t('repeat.leapMonth')}
             </Button>
           </div>
         </div>
       )}
 
       <div className="flex items-center justify-between gap-2 text-[12px]">
-        <span className="shrink-0 text-[var(--text-secondary)]">农历日</span>
+        <span className="shrink-0 text-[var(--text-secondary)]">{t('repeat.lunarDayLabel')}</span>
         <LunarSelectColumn
-          ariaLabel="重复农历日期"
+          ariaLabel={t('repeat.lunarDayAria')}
           testId="repeat-lunar-day-select"
           value={String(value.lunarDay ?? 1)}
-          options={LUNAR_DAY_OPTIONS}
+          options={lunarDayOptions}
           triggerClassName="h-7 w-[124px] px-2 text-[12px]"
           onValueChange={(raw) => onUpdateRule({ ...value, lunarDay: Number(raw) }, true)}
         />
@@ -257,7 +138,7 @@ function RepeatLunarControls({
         data-testid="repeat-lunar-preview"
         className="tabular-readout rounded-[var(--radius-sm)] bg-[var(--bg-hover)] px-2 py-1 text-[11px] text-[var(--text-secondary)]"
       >
-        下次公历：{nextSolarPreview ?? '—'}
+        {t('repeat.nextSolarPreview', { date: nextSolarPreview ?? '—' })}
       </div>
     </div>
   );
@@ -270,12 +151,13 @@ function RepeatMonthlyAndAnchor({
   value: RepeatRule;
   onUpdateRule: (next: RepeatRule, syncDueDate: boolean) => void;
 }) {
+  const { t } = useI18n();
   const isSolarMonthly = value.freq === 'MONTHLY' && value.calendar !== 'LUNAR';
   return (
     <>
       {isSolarMonthly && (
         <div className="flex items-center justify-between text-[12px]">
-          <span className="text-[var(--text-secondary)]">每月日号</span>
+          <span className="text-[var(--text-secondary)]">{t('repeat.monthDayLabel')}</span>
           <div className="flex items-center gap-1.5">
             <Button
               variant={value.byMonthDay === -1 ? 'default' : 'ghost'}
@@ -285,11 +167,11 @@ function RepeatMonthlyAndAnchor({
                 value.byMonthDay === -1 ? '' : 'bg-[var(--bg-hover)] text-[var(--text-secondary)]'
               }`}
             >
-              月末
+              {t('lunar.monthEnd')}
             </Button>
             <Input
               type="number"
-              aria-label="每月几号"
+              aria-label={t('repeat.monthDayAria')}
               min={1}
               max={31}
               value={value.byMonthDay && value.byMonthDay > 0 ? value.byMonthDay : 1}
@@ -306,22 +188,25 @@ function RepeatMonthlyAndAnchor({
       )}
 
       <div className="flex items-center justify-between gap-2 text-[12px]">
-        <span className="text-[var(--text-secondary)]">计算基准</span>
+        <span className="text-[var(--text-secondary)]">{t('repeat.anchorLabel')}</span>
         <Select
           value={value.anchor}
           onValueChange={(nextAnchor) =>
             onUpdateRule({ ...value, anchor: nextAnchor as RepeatRule['anchor'] }, false)
           }
         >
-          <SelectTrigger aria-label="重复计算基准" className="h-7 w-[124px] px-2 text-[12px]">
+          <SelectTrigger
+            aria-label={t('repeat.anchorAria')}
+            className="h-7 w-[124px] px-2 text-[12px]"
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="SCHEDULE" className="text-[12px]">
-              按截止时间
+              {t('repeat.anchorSchedule')}
             </SelectItem>
             <SelectItem value="COMPLETION" className="text-[12px]">
-              按完成时间
+              {t('repeat.anchorCompletion')}
             </SelectItem>
           </SelectContent>
         </Select>
@@ -341,6 +226,7 @@ function RepeatRuleDetails({
   todayIso: string;
   onUpdateRule: (next: RepeatRule, syncDueDate: boolean) => void;
 }) {
+  const { t } = useI18n();
   const supportsLunar = value.freq === 'YEARLY' || value.freq === 'MONTHLY';
   const activeCalendar: RepeatCalendar =
     supportsLunar && value.calendar === 'LUNAR' ? 'LUNAR' : 'SOLAR';
@@ -364,10 +250,10 @@ function RepeatRuleDetails({
         <RepeatLunarControls value={value} todayIso={todayIso} onUpdateRule={onUpdateRule} />
       )}
       <div className="flex items-center justify-between text-[12px]">
-        <span className="text-[var(--text-secondary)]">间隔</span>
+        <span className="text-[var(--text-secondary)]">{t('repeat.intervalLabel')}</span>
         <Input
           type="number"
-          aria-label="重复间隔"
+          aria-label={t('repeat.intervalAria')}
           min={1}
           max={99}
           value={value.interval}
@@ -382,11 +268,11 @@ function RepeatRuleDetails({
       </div>
       {value.freq === 'WEEKLY' && (
         <div className="flex items-center justify-between gap-1">
-          {WEEKDAY_LABELS.map((label, day) => {
+          {WEEKDAY_MINI_KEYS.map((labelKey, day) => {
             const active = value.byWeekday?.includes(day) ?? false;
             return (
               <Button
-                key={label}
+                key={day}
                 variant={active ? 'default' : 'ghost'}
                 size="sm"
                 onClick={() =>
@@ -396,7 +282,7 @@ function RepeatRuleDetails({
                   active ? '' : 'bg-[var(--bg-hover)] text-[var(--text-secondary)]'
                 }`}
               >
-                {label}
+                {t(labelKey)}
               </Button>
             );
           })}
@@ -408,6 +294,7 @@ function RepeatRuleDetails({
 }
 
 export function RepeatPicker({ value, dueDate, onChange, onApplyRepeat }: RepeatPickerProps) {
+  const { locale, t } = useI18n();
   const [open, setOpen] = useState(false);
   const todayIso = useTodayIso();
 
@@ -440,12 +327,14 @@ export function RepeatPicker({ value, dueDate, onChange, onApplyRepeat }: Repeat
           }`}
         >
           <Repeat className="h-3.5 w-3.5" />
-          <span className="truncate">{formatRepeatSummary(value)}</span>
+          <span className="truncate">{formatRepeatSummary(value, locale)}</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-68">
         <div className="mb-2 flex items-center justify-between">
-          <span className="text-[12px] font-medium text-[var(--text-primary)]">重复规则</span>
+          <span className="text-[12px] font-medium text-[var(--text-primary)]">
+            {t('repeat.title')}
+          </span>
           {value && (
             <Button
               variant="ghost"
@@ -456,7 +345,7 @@ export function RepeatPicker({ value, dueDate, onChange, onApplyRepeat }: Repeat
               }}
               className="h-6 px-1.5 text-[11px] text-[var(--status-danger)] hover:text-[var(--status-danger)]"
             >
-              清除
+              {t('due.clear')}
             </Button>
           )}
         </div>
@@ -480,7 +369,7 @@ export function RepeatPicker({ value, dueDate, onChange, onApplyRepeat }: Repeat
                   active ? '' : 'bg-[var(--bg-hover)] text-[var(--text-secondary)]'
                 }`}
               >
-                {opt.label}
+                {t(opt.labelKey)}
               </Button>
             );
           })}

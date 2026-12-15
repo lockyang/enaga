@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
+import { useI18n } from '../../i18n';
 
 export interface UsePaneResizeOptions {
   storageKey?: string | undefined;
@@ -104,6 +105,7 @@ function attachWindowDragListeners(params: {
 
 /** Manages resizable right-hand detail pane width with pointer drag, double-click reset, and localStorage persistence. */
 export function usePaneResize(options: UsePaneResizeOptions = {}): UsePaneResizeResult {
+  const { t } = useI18n();
   const {
     storageKey = DEFAULT_STORAGE_KEY,
     defaultWidth = DEFAULT_WIDTH,
@@ -185,7 +187,7 @@ export function usePaneResize(options: UsePaneResizeOptions = {}): UsePaneResize
       role: 'separator',
       tabIndex: 0,
       'aria-orientation': 'vertical',
-      'aria-label': '调整详情面板宽度',
+      'aria-label': t('ui.resizeDetailPane'),
       'aria-valuemin': minWidth,
       'aria-valuemax': maxWidth,
       'aria-valuenow': width,

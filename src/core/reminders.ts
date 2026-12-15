@@ -1,3 +1,5 @@
+import { t } from '../i18n/translate';
+import type { ResolvedLocale } from '../i18n/types';
 import type { TaskEntity } from './types';
 
 export const DEFAULT_TIMED_REMINDERS: readonly number[] = [30];
@@ -16,6 +18,41 @@ export const REMINDER_PRESETS: readonly ReminderPreset[] = [
   { minutes: 60, label: '提前 1 小时', shortLabel: '提前 1h' },
   { minutes: 1440, label: '提前 1 天', shortLabel: '提前 1d' },
 ];
+
+export function getReminderPresets(locale?: ResolvedLocale): readonly ReminderPreset[] {
+  return [
+    {
+      minutes: 0,
+      label: t('reminder.preset.onTime', undefined, locale),
+      shortLabel: t('reminder.preset.onTimeShort', undefined, locale),
+    },
+    {
+      minutes: 5,
+      label: t('reminder.preset.5m', undefined, locale),
+      shortLabel: t('reminder.preset.5mShort', undefined, locale),
+    },
+    {
+      minutes: 15,
+      label: t('reminder.preset.15m', undefined, locale),
+      shortLabel: t('reminder.preset.15mShort', undefined, locale),
+    },
+    {
+      minutes: 30,
+      label: t('reminder.preset.30m', undefined, locale),
+      shortLabel: t('reminder.preset.30mShort', undefined, locale),
+    },
+    {
+      minutes: 60,
+      label: t('reminder.preset.1h', undefined, locale),
+      shortLabel: t('reminder.preset.1hShort', undefined, locale),
+    },
+    {
+      minutes: 1440,
+      label: t('reminder.preset.1d', undefined, locale),
+      shortLabel: t('reminder.preset.1dShort', undefined, locale),
+    },
+  ];
+}
 
 export interface PendingReminderItem {
   id: string;
@@ -52,12 +89,22 @@ export function normalizeReminders(input: readonly number[] | null | undefined):
   return [...unique].sort((a, b) => a - b);
 }
 
-export function formatReminderOffset(minutes: number): string {
+export function formatReminderOffset(minutes: number, locale?: ResolvedLocale): string {
   if (!Number.isInteger(minutes) || minutes < 0) return '';
-  if (minutes === 0) return '准时';
-  if (minutes % 1440 === 0) return `提前 ${minutes / 1440} 天`;
-  if (minutes % 60 === 0) return `提前 ${minutes / 60} 小时`;
-  return `提前 ${minutes} 分钟`;
+  if (minutes === 0) return t('reminder.offset.onTime', undefined, locale);
+  if (minutes % 1440 === 0) {
+    const days = minutes / 1440;
+    return days === 1
+      ? t('reminder.offset.dayEarly', undefined, locale)
+      : t('reminder.offset.daysEarly', { count: days }, locale);
+  }
+  if (minutes % 60 === 0) {
+    const hours = minutes / 60;
+    return hours === 1
+      ? t('reminder.offset.hourEarly', undefined, locale)
+      : t('reminder.offset.hoursEarly', { count: hours }, locale);
+  }
+  return t('reminder.offset.minEarly', { count: minutes }, locale);
 }
 
 export function resolveDefaultTaskReminders(

@@ -3,6 +3,7 @@ import { AlertTriangle, Check, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import type { ConflictRecordEntity } from '../../core/types';
 import { repos } from '../../db/singleton';
+import { useI18n } from '../../i18n';
 import { useAppStore } from '../../state/appStore';
 import { syncController } from '../../sync/syncRuntime';
 import { formatConflictTimestamp } from './settingsUtils';
@@ -18,6 +19,8 @@ function ConflictCard({
   readonly onRestoreDiscarded: (record: ConflictRecordEntity) => void;
   readonly onKeepCurrent: (record: ConflictRecordEntity) => void;
 }) {
+  const { t } = useI18n();
+
   return (
     <article
       data-testid={`conflict-record-${record.id}`}
@@ -26,11 +29,13 @@ function ConflictCard({
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h4 className="truncate text-[13px] font-semibold text-[var(--text-primary)]">
-            {record.taskTitle || '未命名任务'}
+            {record.taskTitle || t('conflicts.untitledTask')}
           </h4>
           <p className="tabular-readout mt-0.5 text-[11px] text-[var(--text-muted)]">
-            检测于 {formatConflictTimestamp(record.detectedAt)} · 来源设备{' '}
-            {record.sourceDeviceId.slice(0, 8)}
+            {t('conflicts.detectedMeta', {
+              time: formatConflictTimestamp(record.detectedAt),
+              deviceId: record.sourceDeviceId.slice(0, 8),
+            })}
           </p>
         </div>
         <span
@@ -40,26 +45,26 @@ function ConflictCard({
               : 'bg-[var(--priority-high-bg)] text-[var(--status-danger)]'
           }`}
         >
-          {record.resolved ? '已处理' : '待确认'}
+          {record.resolved ? t('conflicts.resolved') : t('conflicts.pending')}
         </span>
       </div>
 
       <div className="mt-3 grid grid-cols-1 gap-2.5 md:grid-cols-2">
         <div className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-sidebar)] p-2.5">
           <div className="mb-1 text-[11px] font-medium text-[var(--status-success)]">
-            当前保留版本
+            {t('conflicts.keptLabel')}
           </div>
           <pre className="enaga-scrollbar max-h-32 overflow-y-auto whitespace-pre-wrap break-words font-sans text-[12px] text-[var(--text-primary)]">
-            {record.keptValue || '（空备注）'}
+            {record.keptValue || t('conflicts.emptyNotes')}
           </pre>
         </div>
 
         <div className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-sidebar)] p-2.5">
           <div className="mb-1 text-[11px] font-medium text-[var(--status-warning)]">
-            被覆盖的旧版本
+            {t('conflicts.discardedLabel')}
           </div>
           <pre className="enaga-scrollbar max-h-32 overflow-y-auto whitespace-pre-wrap break-words font-sans text-[12px] text-[var(--text-primary)]">
-            {record.discardedValue || '（空备注）'}
+            {record.discardedValue || t('conflicts.emptyNotes')}
           </pre>
         </div>
       </div>
@@ -74,7 +79,7 @@ function ConflictCard({
             className="inline-flex h-7 items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--border-default)] px-2.5 text-[12px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] disabled:opacity-50"
           >
             <Check className="h-3.5 w-3.5" />
-            <span>保留当前版本并忽略</span>
+            <span>{t('conflicts.keepCurrentBtn')}</span>
           </button>
           <button
             type="button"
@@ -84,7 +89,7 @@ function ConflictCard({
             className="inline-flex h-7 items-center gap-1 rounded-[var(--radius-sm)] bg-[var(--accent-cobalt)] px-2.5 text-[12px] font-medium text-[var(--accent-on-primary)] hover:bg-[var(--accent-cobalt-hover)] disabled:opacity-50"
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            <span>恢复旧版本备注</span>
+            <span>{t('conflicts.restoreOldBtn')}</span>
           </button>
         </div>
       ) : null}
@@ -93,6 +98,7 @@ function ConflictCard({
 }
 
 export function ConflictRecoveryPanel() {
+  const { t } = useI18n();
   const showToast = useAppStore((state) => state.showToast);
   const records = useLiveQuery(() => repos.listConflicts(false), [], []);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -109,7 +115,7 @@ export function ConflictRecoveryPanel() {
       }
       await repos.resolveConflict(record.id);
       syncController.notifyLocalChange();
-      showToast({ message: `已恢复「${record.taskTitle}」的旧版本备注` });
+      showToast({ message: t('conflicts.restoredToast', { title: record.taskTitle }) });
     } finally {
       setBusyId(null);
     }
@@ -119,7 +125,7 @@ export function ConflictRecoveryPanel() {
     setBusyId(record.id);
     try {
       await repos.resolveConflict(record.id);
-      showToast({ message: '已保留当前备注并忽略冲突' });
+      showToast({ message: t('conflicts.keptToast') });
     } finally {
       setBusyId(null);
     }
@@ -132,10 +138,10 @@ export function ConflictRecoveryPanel() {
         className="flex flex-col items-center justify-center rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-4 py-10 text-center"
       >
         <Check className="h-6 w-6 text-[var(--status-success)]" />
-        <p className="mt-2 text-[13px] font-medium text-[var(--text-primary)]">暂无备注冲突记录</p>
-        <p className="mt-1 text-[12px] text-[var(--text-muted)]">
-          双端离线同时修改同一任务备注时，被覆盖的文本会安全保存在这里供随时找回
+        <p className="mt-2 text-[13px] font-medium text-[var(--text-primary)]">
+          {t('conflicts.emptyTitle')}
         </p>
+        <p className="mt-1 text-[12px] text-[var(--text-muted)]">{t('conflicts.emptyDesc')}</p>
       </div>
     );
   }
@@ -146,8 +152,9 @@ export function ConflictRecoveryPanel() {
         <div className="flex items-center gap-2 rounded-[var(--radius-sm)] bg-[var(--priority-medium-bg)] px-3 py-2 text-[12px] text-[var(--status-warning)]">
           <AlertTriangle className="h-4 w-4 shrink-0" />
           <span>
-            发现 <span className="tabular-readout font-semibold">{unresolved.length}</span>{' '}
-            条待确认的备注覆盖冲突
+            {t('conflicts.bannerPrefix')}
+            <span className="tabular-readout font-semibold">{unresolved.length}</span>
+            {t('conflicts.bannerSuffix')}
           </span>
         </div>
       ) : null}

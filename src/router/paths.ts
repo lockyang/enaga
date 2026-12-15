@@ -1,4 +1,5 @@
 import type { SmartViewType } from '../db/taskRepository';
+import { t, type ResolvedLocale, type TranslationKey } from '../i18n';
 import type { AppSection, MobileTab } from '../state/appStore';
 
 export const ROUTES = {
@@ -24,20 +25,20 @@ export const VALID_SMART_VIEWS: readonly SmartViewType[] = [
 
 const SMART_VIEW_SET: ReadonlySet<string> = new Set(VALID_SMART_VIEWS);
 
-const SMART_VIEW_TITLES: Record<SmartViewType, string> = {
-  inbox: '收集箱',
-  today: '今天',
-  next7: '最近 7 天',
-  all: '全部',
-  completed: '已完成',
-  trash: '垃圾桶',
+const SMART_VIEW_TITLE_KEYS: Record<SmartViewType, TranslationKey> = {
+  inbox: 'nav.inbox',
+  today: 'nav.today',
+  next7: 'nav.next7',
+  all: 'nav.all',
+  completed: 'nav.completed',
+  trash: 'nav.trash',
 };
 
-const SECTION_TITLES: Record<Exclude<AppSection, 'tasks'>, string> = {
-  calendar: '日历',
-  eisenhower: '四象限',
-  pomodoro: '番茄专注',
-  habits: '习惯打卡',
+const SECTION_TITLE_KEYS: Record<Exclude<AppSection, 'tasks'>, TranslationKey> = {
+  calendar: 'nav.calendar',
+  eisenhower: 'nav.eisenhower',
+  pomodoro: 'nav.pomodoro',
+  habits: 'nav.habits',
 };
 
 export interface ParsedAppRoute {
@@ -172,11 +173,13 @@ export function parseAppRoute(pathname: string): ParsedAppRoute {
   };
 }
 
-export function getRouteDocumentTitle(route: ParsedAppRoute): string {
+export function getRouteDocumentTitle(route: ParsedAppRoute, locale?: ResolvedLocale): string {
   if (route.section !== 'tasks') {
-    return `${SECTION_TITLES[route.section]} · Enaga`;
+    const title = t(SECTION_TITLE_KEYS[route.section], undefined, locale);
+    return t('route.withTitle', { title }, locale);
   }
-  if (route.activeListId) return '清单 · Enaga';
-  if (route.activeTagId) return '标签 · Enaga';
-  return `${SMART_VIEW_TITLES[route.activeView]} · Enaga`;
+  if (route.activeListId) return t('route.listTitle', undefined, locale);
+  if (route.activeTagId) return t('route.tagTitle', undefined, locale);
+  const title = t(SMART_VIEW_TITLE_KEYS[route.activeView], undefined, locale);
+  return t('route.withTitle', { title }, locale);
 }

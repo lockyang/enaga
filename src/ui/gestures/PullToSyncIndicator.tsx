@@ -1,4 +1,5 @@
 import { RefreshCw } from 'lucide-react';
+import { useI18n } from '../../i18n';
 import { PULL_TRIGGER_PX } from './pullToSyncLogic';
 
 interface PullToSyncIndicatorProps {
@@ -15,10 +16,15 @@ export function PullToSyncIndicator({
   isReady,
   isSyncing,
 }: PullToSyncIndicatorProps) {
+  const { t } = useI18n();
   const visible = isSyncing || pullDistance > 4;
   const height = isSyncing ? 40 : Math.min(56, Math.round(pullDistance));
   const rotationDeg = Math.min(240, Math.round((pullDistance / PULL_TRIGGER_PX) * 180));
-  const label = isSyncing ? '同步中…' : isReady ? '松手立即同步' : '下拉同步';
+  const label = isSyncing
+    ? t('gesture.pullSyncing')
+    : isReady
+      ? t('gesture.pullReady')
+      : t('gesture.pullIdle');
 
   return (
     <div

@@ -2,6 +2,7 @@ import { Send } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Input } from '../../components/ui/input';
 import { DEFAULT_PM_THRESHOLD_HOUR, type ListEntity, type TagEntity } from '../../core/types';
+import { useI18n } from '../../i18n';
 import { isImeComposing } from '../../lib/ime';
 import { useAppStore } from '../../state/appStore';
 import { BottomSheet } from '../../ui/gestures/BottomSheet';
@@ -57,13 +58,14 @@ function QuickAddSheetInputRow({
   readonly onSelectExample: (text: string) => void;
   readonly onBeforeOpenGuide: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <div className="flex items-center gap-2 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2.5 transition-[border-color,box-shadow] duration-[var(--dur-instant)] focus-within:border-[var(--accent-cobalt)] focus-within:ring-2 focus-within:ring-[var(--accent-ring)]">
       <Input
         ref={inputRef}
         variant="bare"
         type="text"
-        aria-label="快速添加任务"
+        aria-label={t('quickAdd.inputAria')}
         enterKeyHint="done"
         data-testid="mobile-quick-add-input"
         value={value}
@@ -74,7 +76,7 @@ function QuickAddSheetInputRow({
             onSubmit();
           }
         }}
-        placeholder="准备做什么？例如：明天 3pm 买牛奶 #生活 !高"
+        placeholder={t('quickAdd.mobilePlaceholder')}
         className="text-[15px]"
       />
       <QuickAddSyntaxPopover
@@ -88,7 +90,7 @@ function QuickAddSheetInputRow({
         data-testid="mobile-quick-add-submit"
         onClick={onSubmit}
         disabled={!value.trim()}
-        aria-label="发送"
+        aria-label={t('quickAdd.sendAria')}
         className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--accent-cobalt)] text-[var(--accent-on-primary)] disabled:opacity-40"
       >
         <Send className="h-3.5 w-3.5" />
@@ -182,6 +184,7 @@ function QuickAddSheetBody({
 }
 
 export function QuickAddSheet(props: QuickAddSheetProps) {
+  const { t } = useI18n();
   const quickAddOpen = useAppStore((s) => s.quickAddOpen);
   const setQuickAddOpen = useAppStore((s) => s.setQuickAddOpen);
 
@@ -189,7 +192,7 @@ export function QuickAddSheet(props: QuickAddSheetProps) {
     <BottomSheet
       open={quickAddOpen}
       onOpenChange={setQuickAddOpen}
-      title="快速添加任务"
+      title={t('quickAdd.sheetTitle')}
       dockToKeyboard
       testId="quick-add-sheet"
     >

@@ -2,6 +2,7 @@ import { RotateCcw, X } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '../../components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
+import { useI18n, type TranslationKey } from '../../i18n';
 import { useAppNavigation } from '../../router/useAppNavigation';
 import { useAppStore, type GuideTabId, type SettingsTabId } from '../../state/appStore';
 import { ScrollShadowContainer } from '../../ui/primitives/ScrollShadowContainer';
@@ -12,11 +13,11 @@ import {
   SyncPwaTabContent,
 } from './UserGuideTabs';
 
-const GUIDE_TABS: readonly { readonly id: GuideTabId; readonly label: string }[] = [
-  { id: 'quickstart', label: '快速上手' },
-  { id: 'smart-input', label: '智能输入' },
-  { id: 'shortcuts', label: '快捷键与手势' },
-  { id: 'sync-pwa', label: '同步与安装' },
+const GUIDE_TABS: readonly { readonly id: GuideTabId; readonly labelKey: TranslationKey }[] = [
+  { id: 'quickstart', labelKey: 'guide.tab.quickstart' },
+  { id: 'smart-input', labelKey: 'guide.tab.smartInput' },
+  { id: 'shortcuts', labelKey: 'guide.tab.shortcuts' },
+  { id: 'sync-pwa', labelKey: 'guide.tab.syncPwa' },
 ];
 
 function UserGuideTabsBody({
@@ -30,6 +31,8 @@ function UserGuideTabsBody({
   readonly onTryExample: (input: string) => void;
   readonly onOpenSettingsTab: (tab: SettingsTabId) => void;
 }) {
+  const { t } = useI18n();
+
   return (
     <Tabs
       value={guideTab}
@@ -38,12 +41,12 @@ function UserGuideTabsBody({
     >
       <div className="shrink-0 border-b border-[var(--border-subtle)] px-4 py-2">
         <TabsList
-          aria-label="指南分类"
+          aria-label={t('guide.modal.tabsAria')}
           className="enaga-scrollbar w-full justify-start overflow-x-auto sm:w-auto"
         >
           {GUIDE_TABS.map((tab) => (
             <TabsTrigger key={tab.id} value={tab.id} data-testid={`guide-tab-${tab.id}`}>
-              {tab.label}
+              {t(tab.labelKey)}
             </TabsTrigger>
           ))}
         </TabsList>
@@ -89,6 +92,7 @@ function UserGuideTabsBody({
 }
 
 export function UserGuideModal() {
+  const { t } = useI18n();
   const guideOpen = useAppStore((s) => s.guideOpen);
   const guideTab = useAppStore((s) => s.guideTab);
   const activeSection = useAppStore((s) => s.activeSection);
@@ -120,9 +124,14 @@ export function UserGuideModal() {
         className="flex h-[min(620px,84dvh)] max-w-2xl flex-col overflow-hidden p-0"
       >
         <header className="flex shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-5 py-3.5">
-          <DialogTitle className="text-[16px]">使用指南与快捷键</DialogTitle>
+          <DialogTitle className="text-[16px]">{t('guide.modal.title')}</DialogTitle>
           <DialogClose asChild>
-            <Button type="button" variant="ghost" size="icon-sm" aria-label="关闭使用指南">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t('guide.modal.closeAria')}
+            >
               <X className="h-4 w-4" aria-hidden="true" />
             </Button>
           </DialogClose>
@@ -145,11 +154,11 @@ export function UserGuideModal() {
             className="h-7 gap-1.5 text-[12px] text-[var(--text-secondary)]"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>重置引导提示</span>
+            <span>{t('guide.modal.resetTips')}</span>
           </Button>
           <DialogClose asChild>
             <Button type="button" variant="secondary" size="sm" className="h-7 text-[12px]">
-              知道了
+              {t('guide.modal.done')}
             </Button>
           </DialogClose>
         </footer>

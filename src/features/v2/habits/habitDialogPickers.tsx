@@ -2,28 +2,30 @@ import { Check } from 'lucide-react';
 import { generateKeyBetween } from '../../../core/fractionalIndex';
 import type { HabitEntity } from '../../../core/types';
 import { repos } from '../../../db/singleton';
+import { useI18n, type TranslationKey } from '../../../i18n';
 import { useAppStore } from '../../../state/appStore';
 import { syncController } from '../../../sync/syncRuntime';
 import { PRESET_COLORS, resolvePaletteColor } from '../../../ui/palette';
 import { HABIT_ICON_OPTIONS, HabitIconGlyph } from './habitIcons';
 
-const WEEKDAY_OPTIONS: ReadonlyArray<{ readonly day: number; readonly label: string }> = [
-  { day: 1, label: '一' },
-  { day: 2, label: '二' },
-  { day: 3, label: '三' },
-  { day: 4, label: '四' },
-  { day: 5, label: '五' },
-  { day: 6, label: '六' },
-  { day: 0, label: '日' },
-];
+const WEEKDAY_OPTIONS: ReadonlyArray<{ readonly day: number; readonly labelKey: TranslationKey }> =
+  [
+    { day: 1, labelKey: 'habits.weekday.mon' },
+    { day: 2, labelKey: 'habits.weekday.tue' },
+    { day: 3, labelKey: 'habits.weekday.wed' },
+    { day: 4, labelKey: 'habits.weekday.thu' },
+    { day: 5, labelKey: 'habits.weekday.fri' },
+    { day: 6, labelKey: 'habits.weekday.sat' },
+    { day: 0, labelKey: 'habits.weekday.sun' },
+  ];
 
 const FREQUENCY_OPTIONS: ReadonlyArray<{
   readonly value: HabitEntity['frequency'];
-  readonly label: string;
+  readonly labelKey: TranslationKey;
 }> = [
-  { value: 'daily', label: '每天' },
-  { value: 'weekly_days', label: '按周几' },
-  { value: 'weekly_count', label: '每周次数' },
+  { value: 'daily', labelKey: 'habits.freq.daily' },
+  { value: 'weekly_days', labelKey: 'habits.freq.weeklyDays' },
+  { value: 'weekly_count', labelKey: 'habits.freq.weeklyCount' },
 ];
 
 export interface HabitFormValues {
@@ -82,18 +84,24 @@ export function HabitIconPicker({
   readonly accentColor: string;
   readonly onChange: (icon: string) => void;
 }) {
+  const { t } = useI18n();
   return (
-    <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="选择图标">
+    <div
+      className="flex flex-wrap gap-1.5"
+      role="radiogroup"
+      aria-label={t('habits.picker.iconAria')}
+    >
       {HABIT_ICON_OPTIONS.map((item) => {
         const selected = item.name === value;
+        const label = t(item.labelKey);
         return (
           <button
             key={item.name}
             type="button"
             role="radio"
             aria-checked={selected}
-            aria-label={item.label}
-            title={item.label}
+            aria-label={label}
+            title={label}
             onClick={() => onChange(item.name)}
             style={
               selected
@@ -125,22 +133,28 @@ export function HabitColorPicker({
   readonly value: string;
   readonly onChange: (color: string) => void;
 }) {
+  const { locale, t } = useI18n();
   const resolvedTheme = useAppStore((s) => s.resolvedTheme);
   const selectedResolved = resolvePaletteColor(value, resolvedTheme).toLowerCase();
 
   return (
-    <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="选择颜色">
+    <div
+      className="flex flex-wrap gap-2"
+      role="radiogroup"
+      aria-label={t('habits.picker.colorAria')}
+    >
       {PRESET_COLORS.map((preset) => {
         const swatchColor = resolvePaletteColor(preset.id, resolvedTheme);
         const isSelected = swatchColor.toLowerCase() === selectedResolved;
+        const label = locale === 'zh-CN' ? preset.label : preset.name;
         return (
           <button
             key={preset.id}
             type="button"
             role="radio"
             aria-checked={isSelected}
-            aria-label={preset.label}
-            title={preset.label}
+            aria-label={label}
+            title={label}
             onClick={() => onChange(preset.light)}
             style={{
               backgroundColor: swatchColor,
@@ -173,6 +187,7 @@ export function HabitFrequencyEditor({
   readonly onToggleDay: (day: number) => void;
   readonly onTargetCountChange: (count: number) => void;
 }) {
+  const { t } = useI18n();
   return (
     <div className="flex flex-col gap-2.5">
       <div className="grid grid-cols-3 gap-1.5 rounded-[var(--radius-sm)] bg-[var(--bg-input)] p-1">
@@ -188,13 +203,16 @@ export function HabitFrequencyEditor({
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
-            {opt.label}
+            {t(opt.labelKey)}
           </button>
         ))}
       </div>
 
       {frequency === 'weekly_days' && (
-        <div className="flex items-center justify-between gap-1.5" aria-label="目标星期">
+        <div
+          className="flex items-center justify-between gap-1.5"
+          aria-label={t('habits.picker.targetDaysAria')}
+        >
           {WEEKDAY_OPTIONS.map((item) => {
             const selected = targetDays.includes(item.day);
             return (
@@ -209,7 +227,7 @@ export function HabitFrequencyEditor({
                     : 'border-[var(--border-subtle)] bg-[var(--bg-input)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
                 }`}
               >
-                {item.label}
+                {t(item.labelKey)}
               </button>
             );
           })}
@@ -218,22 +236,24 @@ export function HabitFrequencyEditor({
 
       {frequency === 'weekly_count' && (
         <div className="flex items-center justify-between rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2">
-          <span className="text-[12px] text-[var(--text-secondary)]">每周目标次数</span>
+          <span className="text-[12px] text-[var(--text-secondary)]">
+            {t('habits.picker.weeklyTarget')}
+          </span>
           <div className="flex items-center gap-2">
             <button
               type="button"
-              aria-label="减少每周目标次数"
+              aria-label={t('habits.picker.decreaseTarget')}
               onClick={() => onTargetCountChange(Math.max(1, targetCountPerWeek - 1))}
               className="flex h-6 w-6 items-center justify-center rounded-[var(--radius-xs)] border border-[var(--border-default)] bg-[var(--bg-elevated)] text-[13px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
             >
               -
             </button>
             <span className="tabular-readout min-w-[2.5rem] text-center text-[13px] font-semibold text-[var(--text-primary)]">
-              {targetCountPerWeek} 次
+              {t('habits.picker.times', { count: targetCountPerWeek })}
             </span>
             <button
               type="button"
-              aria-label="增加每周目标次数"
+              aria-label={t('habits.picker.increaseTarget')}
               onClick={() => onTargetCountChange(Math.min(7, targetCountPerWeek + 1))}
               className="flex h-6 w-6 items-center justify-center rounded-[var(--radius-xs)] border border-[var(--border-default)] bg-[var(--bg-elevated)] text-[13px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
             >

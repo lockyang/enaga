@@ -1,6 +1,7 @@
 import { useDroppable } from '@dnd-kit/core';
 import { getLunarCalendarCellLabel } from '../../../core/lunar';
 import type { TaskEntity } from '../../../core/types';
+import { useI18n } from '../../../i18n';
 import { ScrollShadowContainer } from '../../../ui/primitives/ScrollShadowContainer';
 import { CalendarTaskChip } from './CalendarTaskChip';
 import { MobileMonthView } from './MobileMonthView';
@@ -76,6 +77,7 @@ function MonthDayCell({
   onSelectTask,
   onOpenDay,
 }: MonthDayCellProps) {
+  const { locale, t } = useI18n();
   const { isOver, setNodeRef } = useDroppable({
     id: `day:${dateIso}`,
     data: { type: 'day', dateIso },
@@ -115,7 +117,7 @@ function MonthDayCell({
                   : 'text-[var(--text-muted)]'
             }`}
           >
-            {formatMonthDayLabel(dateIso, false)}
+            {formatMonthDayLabel(dateIso, false, locale)}
           </button>
 
           {showLunar && <LunarCellBadge dateIso={dateIso} />}
@@ -149,7 +151,7 @@ function MonthDayCell({
             }}
             className="tabular-readout px-1 text-left text-[10px] font-medium text-[var(--accent-cobalt)] hover:underline"
           >
-            +{overflowCount} 项
+            {t('calendar.month.moreTasks', { count: overflowCount })}
           </button>
         )}
       </div>
@@ -168,6 +170,7 @@ export function MonthGrid({
   onSelectTask,
   onOpenDay,
 }: MonthGridProps) {
+  const { locale } = useI18n();
   if (isMobile) {
     return (
       <MobileMonthView
@@ -185,7 +188,7 @@ export function MonthGrid({
 
   const { year, month } = parseIsoParts(anchorIso);
   const matrix = buildMonthMatrix(year, month - 1, weekStart);
-  const weekdayLabels = getWeekdayHeaderLabels(weekStart);
+  const weekdayLabels = getWeekdayHeaderLabels(weekStart, locale);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[var(--bg-canvas)]">
@@ -194,7 +197,7 @@ export function MonthGrid({
           const isWeekend = isWeekendColumn(colIdx, weekStart);
           return (
             <div
-              key={label}
+              key={colIdx}
               data-testid={`month-weekday-header-${colIdx}`}
               className={`min-w-0 border-b-0 border-[var(--border-subtle)] px-2 py-2 text-center text-[11px] font-medium ${
                 colIdx === 6 ? 'border-r-0' : 'border-r'

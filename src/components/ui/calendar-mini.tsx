@@ -3,6 +3,7 @@ import { m } from 'motion/react';
 import { useId, useMemo, useState } from 'react';
 import { getLunarCalendarCellLabel } from '../../core/lunar';
 import { getTodayIso } from '../../features/tasks/taskDateUtils';
+import { useI18n, type TranslationKey } from '../../i18n';
 import { cn } from '../../lib/utils';
 import { EASE_ENTER, SPRING_TACTILE } from '../../ui/motion/presets';
 
@@ -32,7 +33,30 @@ interface CalendarDayButtonProps {
   onSelect: (iso: string) => void;
 }
 
-const WEEKDAY_NAMES = ['日', '一', '二', '三', '四', '五', '六'] as const;
+const WEEKDAY_KEYS: readonly TranslationKey[] = [
+  'ui.weekday.0',
+  'ui.weekday.1',
+  'ui.weekday.2',
+  'ui.weekday.3',
+  'ui.weekday.4',
+  'ui.weekday.5',
+  'ui.weekday.6',
+];
+
+const MONTH_KEYS: readonly TranslationKey[] = [
+  'ui.month.1',
+  'ui.month.2',
+  'ui.month.3',
+  'ui.month.4',
+  'ui.month.5',
+  'ui.month.6',
+  'ui.month.7',
+  'ui.month.8',
+  'ui.month.9',
+  'ui.month.10',
+  'ui.month.11',
+  'ui.month.12',
+];
 
 function parseIsoYearMonth(
   iso: string | null,
@@ -77,11 +101,12 @@ function buildUtcMonthGrid(year: number, month: number, weekStart: 0 | 1): Calen
   return cells;
 }
 
-function getOrderedWeekdays(weekStart: 0 | 1): string[] {
+function getOrderedWeekdays(weekStart: 0 | 1, t: (key: TranslationKey) => string): string[] {
   const headers: string[] = [];
   for (let i = 0; i < 7; i += 1) {
     const idx = (weekStart + i) % 7;
-    headers.push(WEEKDAY_NAMES[idx] ?? '');
+    const key = WEEKDAY_KEYS[idx];
+    headers.push(key ? t(key) : '');
   }
   return headers;
 }
@@ -167,17 +192,21 @@ function CalendarHeaderBar({
   monthLabel,
   onPrev,
   onNext,
+  prevLabel,
+  nextLabel,
 }: {
   monthLabel: string;
   onPrev: () => void;
   onNext: () => void;
+  prevLabel: string;
+  nextLabel: string;
 }) {
   return (
     <div className="mb-2 flex items-center justify-between px-0.5">
       <button
         type="button"
         onClick={onPrev}
-        aria-label="上个月"
+        aria-label={prevLabel}
         className="group flex h-7 w-7 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-secondary)] transition-[background-color,color,transform] duration-[var(--dur-instant)] ease-[var(--ease-spring)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] focus-visible:outline-none active:scale-90"
       >
         <ChevronLeft
@@ -191,7 +220,7 @@ function CalendarHeaderBar({
       <button
         type="button"
         onClick={onNext}
-        aria-label="下个月"
+        aria-label={nextLabel}
         className="group flex h-7 w-7 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-secondary)] transition-[background-color,color,transform] duration-[var(--dur-instant)] ease-[var(--ease-spring)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] focus-visible:outline-none active:scale-90"
       >
         <ChevronRight
@@ -212,6 +241,7 @@ export function CalendarMini({
   showLunar = false,
   className,
 }: CalendarMiniProps) {
+  const { t } = useI18n();
   const calId = useId();
   const selectedLayoutId = `calendar-mini-selected-${calId}`;
   const resolvedToday = todayIso ?? getTodayIso();
@@ -227,7 +257,7 @@ export function CalendarMini({
     }
   }
 
-  const weekdays = useMemo(() => getOrderedWeekdays(weekStart), [weekStart]);
+  const weekdays = useMemo(() => getOrderedWeekdays(weekStart, t), [t, weekStart]);
   const cells = useMemo(
     () => buildUtcMonthGrid(view.year, view.month, weekStart),
     [view.year, view.month, weekStart],
@@ -242,7 +272,11 @@ export function CalendarMini({
     });
   };
 
-  const monthLabel = `${view.year}年${String(view.month + 1).padStart(2, '0')}月`;
+  const monthKey = MONTH_KEYS[view.month] ?? 'ui.month.1';
+  const monthLabel = t('ui.monthYearLabel', {
+    year: view.year,
+    monthName: t(monthKey),
+  });
 
   return (
     <div
@@ -255,6 +289,8 @@ export function CalendarMini({
         monthLabel={monthLabel}
         onPrev={() => shiftMonth(-1)}
         onNext={() => shiftMonth(1)}
+        prevLabel={t('ui.prevMonth')}
+        nextLabel={t('ui.nextMonth')}
       />
 
       <div className="mb-1 grid grid-cols-7 gap-0.5 text-center">

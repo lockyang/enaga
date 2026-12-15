@@ -1,5 +1,6 @@
 import { useDraggable } from '@dnd-kit/core';
 import type { Priority, TaskEntity } from '../../../core/types';
+import { useI18n } from '../../../i18n';
 import { completeTaskWithRepeatAndUndo } from '../../tasks/taskActions';
 
 const PRIORITY_DOT_COLOR: Record<Priority, string> = {
@@ -33,6 +34,7 @@ export function CalendarTaskChip({
   showTime = true,
   compact = false,
 }: CalendarTaskChipProps) {
+  const { t } = useI18n();
   const { listeners, setNodeRef, isDragging } = useDraggable({
     id: dragId,
     data: { type: 'task', task },
@@ -61,7 +63,9 @@ export function CalendarTaskChip({
     >
       <button
         type="button"
-        aria-label={isCompleted ? '标记为未完成' : '标记为已完成'}
+        aria-label={
+          isCompleted ? t('calendar.task.markIncomplete') : t('calendar.task.markComplete')
+        }
         onPointerDown={(e) => e.stopPropagation()}
         onClick={(e) => {
           e.stopPropagation();

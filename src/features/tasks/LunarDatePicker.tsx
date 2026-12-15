@@ -17,6 +17,7 @@ import {
   resolveLunarDateInYear,
   solarToLunar,
 } from '../../core/lunar';
+import { t, useI18n, type ResolvedLocale } from '../../i18n';
 
 interface LunarDatePickerProps {
   value: string | null;
@@ -36,12 +37,12 @@ export interface LunarOption {
   label: string;
 }
 
-export function buildLunarDayOptions(maxDays = 30): LunarOption[] {
+export function buildLunarDayOptions(maxDays = 30, locale?: ResolvedLocale): LunarOption[] {
   const options: LunarOption[] = [];
   for (let d = 1; d <= maxDays; d += 1) {
     options.push({ value: String(d), label: formatLunarDay(d) });
   }
-  options.push({ value: '-1', label: '月末' });
+  options.push({ value: '-1', label: t('lunar.monthEnd', undefined, locale) });
   return options;
 }
 
@@ -81,13 +82,19 @@ function buildInitialSelection(value: string | null, todayIso: string): LunarSel
   return parsed ? { ...parsed } : { year: 2025, month: 1, day: 1, isLeapMonth: false };
 }
 
-function buildYearOptions(todayIso: string, selectedYear: number): LunarOption[] {
+function buildYearOptions(
+  todayIso: string,
+  selectedYear: number,
+  locale: ResolvedLocale,
+): LunarOption[] {
   const fallbackYear = Number(todayIso.slice(0, 4)) || 2025;
   const baseYear = solarToLunar(todayIso)?.year ?? fallbackYear;
   const minYear = Math.max(LUNAR_MIN_YEAR, Math.min(baseYear - 1, selectedYear));
   const maxYear = Math.min(LUNAR_MAX_YEAR, Math.max(baseYear + 5, selectedYear));
   const list: LunarOption[] = [];
-  for (let y = minYear; y <= maxYear; y += 1) list.push({ value: String(y), label: `${y}年` });
+  for (let y = minYear; y <= maxYear; y += 1) {
+    list.push({ value: String(y), label: t('lunar.yearOption', { year: y }, locale) });
+  }
   return list;
 }
 
@@ -121,6 +128,7 @@ function resolveSelection(sel: LunarSelection): string | null {
 }
 
 export function LunarDatePicker({ value, todayIso, onSelect }: LunarDatePickerProps) {
+  const { locale, t: translate } = useI18n();
   const [trackedValue, setTrackedValue] = useState(value);
   const [selection, setSelection] = useState<LunarSelection>(() =>
     buildInitialSelection(value, todayIso),
@@ -153,14 +161,14 @@ export function LunarDatePicker({ value, todayIso, onSelect }: LunarDatePickerPr
     <div data-testid="lunar-date-picker" className="space-y-2.5">
       <div className="grid grid-cols-3 gap-1.5">
         <LunarSelectColumn
-          ariaLabel="农历年份"
+          ariaLabel={translate('lunar.yearAria')}
           testId="lunar-year-select"
           value={String(normalized.year)}
-          options={buildYearOptions(todayIso, normalized.year)}
+          options={buildYearOptions(todayIso, normalized.year, locale)}
           onValueChange={(raw) => commitSelection({ ...normalized, year: Number(raw) })}
         />
         <LunarSelectColumn
-          ariaLabel="农历月份"
+          ariaLabel={translate('lunar.monthAria')}
           testId="lunar-month-select"
           value={normalized.isLeapMonth ? `${normalized.month}-leap` : String(normalized.month)}
           options={buildMonthOptions(normalized.year)}
@@ -173,10 +181,10 @@ export function LunarDatePicker({ value, todayIso, onSelect }: LunarDatePickerPr
           }
         />
         <LunarSelectColumn
-          ariaLabel="农历日期"
+          ariaLabel={translate('lunar.dayAria')}
           testId="lunar-day-select"
           value={String(normalized.day)}
-          options={buildLunarDayOptions(maxDays)}
+          options={buildLunarDayOptions(maxDays, locale)}
           onValueChange={(raw) => commitSelection({ ...normalized, day: Number(raw) })}
         />
       </div>
@@ -186,7 +194,7 @@ export function LunarDatePicker({ value, todayIso, onSelect }: LunarDatePickerPr
           data-testid="lunar-picker-solar-preview"
           className="tabular-readout text-[11px] text-[var(--text-secondary)]"
         >
-          对应公历：{solarPreview ?? '—'}
+          {translate('lunar.solarPreview', { date: solarPreview ?? '—' })}
         </span>
         {solarPreview && (
           <Button
@@ -196,7 +204,7 @@ export function LunarDatePicker({ value, todayIso, onSelect }: LunarDatePickerPr
             onClick={() => onSelect(solarPreview)}
             className="h-6 px-2 text-[11px] text-[var(--accent-cobalt)] hover:bg-[var(--accent-subtle)] hover:text-[var(--accent-cobalt)]"
           >
-            应用
+            {translate('lunar.apply')}
           </Button>
         )}
       </div>

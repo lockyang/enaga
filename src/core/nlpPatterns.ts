@@ -1,3 +1,5 @@
+import { getLocale } from '../i18n/core';
+import { t } from '../i18n/translate';
 import { extractLunarCandidates } from './nlpLunarPatterns';
 import { extractTimeCandidates } from './nlpTimePatterns';
 import type { Priority, RepeatRule } from './types';
@@ -75,12 +77,12 @@ const EN_WEEKDAY_MAP: Record<string, number> = {
   saturday: 6,
 };
 
-const PRIORITY_LABEL_MAP: Record<Priority, string> = {
-  0: '无优先级',
-  1: '低优先级',
-  2: '中优先级',
-  3: '高优先级',
-};
+const PRIORITY_LABEL_KEYS = {
+  0: 'nlp.priority.none',
+  1: 'nlp.priority.low',
+  2: 'nlp.priority.medium',
+  3: 'nlp.priority.high',
+} as const satisfies Record<Priority, string>;
 
 const PRIORITY_KEYWORD_MAP: Record<string, Priority> = {
   '!高': 3,
@@ -305,7 +307,7 @@ export function extractPriorityCandidates(input: string): NlpCandidate[] {
         rawText: token,
         start: m.index,
         end: m.index + token.length,
-        label: PRIORITY_LABEL_MAP[priority],
+        label: t(PRIORITY_LABEL_KEYS[priority]),
         priorityValue: priority,
       };
     },
@@ -321,7 +323,7 @@ export function extractPriorityCandidates(input: string): NlpCandidate[] {
       rawText: bangs,
       start,
       end: start + bangs.length,
-      label: PRIORITY_LABEL_MAP[priority],
+      label: t(PRIORITY_LABEL_KEYS[priority]),
       priorityValue: priority,
     };
   });
@@ -338,23 +340,41 @@ function buildRepeatCandidate(
   return { kind: 'repeat', rawText, start, end: start + rawText.length, label, repeatValue };
 }
 
-function makeWeeklyRepeat(m: RegExpExecArray, interval: number, baseLabel: string): NlpCandidate {
+function getWeekdayText(weekday: number): string {
+  const idx = (weekday >= 0 && weekday <= 6 ? weekday : 0) as 0 | 1 | 2 | 3 | 4 | 5 | 6;
+  return t(
+    getLocale() === 'zh-CN'
+      ? (`repeat.weekdayMini.${idx}` as const)
+      : (`tasks.weekday.short.${idx}` as const),
+  );
+}
+
+function makeWeeklyRepeat(m: RegExpExecArray, interval: number): NlpCandidate {
   const weekdayChar = m[1];
   const weekday = weekdayChar !== undefined ? CN_WEEKDAY_MAP[weekdayChar] : undefined;
   const rule: RepeatRule =
     weekday !== undefined
       ? { freq: 'WEEKLY', interval, byWeekday: [weekday], anchor: 'SCHEDULE' }
       : { freq: 'WEEKLY', interval, anchor: 'SCHEDULE' };
-  const label = weekdayChar !== undefined ? `${baseLabel}${weekdayChar}` : baseLabel;
+  const label =
+    weekday !== undefined
+      ? t(interval === 2 ? 'nlp.repeat.biweeklyOn' : 'nlp.repeat.weeklyOn', {
+          weekday: getWeekdayText(weekday),
+        })
+      : t(interval === 2 ? 'nlp.repeat.biweekly' : 'nlp.repeat.weekly');
   return buildRepeatCandidate(m[0], m.index, label, rule);
 }
 
 export function extractRepeatCandidates(input: string): NlpCandidate[] {
   const daily = collectMatches(input, /每天|每日|\bevery\s+day\b|\bdaily\b/gi, (m) =>
-    buildRepeatCandidate(m[0], m.index, '每天', { freq: 'DAILY', interval: 1, anchor: 'SCHEDULE' }),
+    buildRepeatCandidate(m[0], m.index, t('nlp.repeat.daily'), {
+      freq: 'DAILY',
+      interval: 1,
+      anchor: 'SCHEDULE',
+    }),
   );
   const weekday = collectMatches(input, /每个工作日|(?<!非)工作日|\bevery\s+weekday\b/gi, (m) =>
-    buildRepeatCandidate(m[0], m.index, '每个工作日', {
+    buildRepeatCandidate(m[0], m.index, t('nlp.repeat.weekday'), {
       freq: 'WEEKLY',
       interval: 1,
       byWeekday: [1, 2, 3, 4, 5],
@@ -364,19 +384,19 @@ export function extractRepeatCandidates(input: string): NlpCandidate[] {
   const weekly = collectMatches(
     input,
     /每周([一二三四五六日天])?|\bevery\s+week\b|\bweekly\b/gi,
-    (m) => makeWeeklyRepeat(m, 1, '每周'),
+    (m) => makeWeeklyRepeat(m, 1),
   );
   const biweekly = collectMatches(
     input,
     /每两周([一二三四五六日天])?|\bevery\s+2\s+weeks\b|\bbiweekly\b/gi,
-    (m) => makeWeeklyRepeat(m, 2, '每两周'),
+    (m) => makeWeeklyRepeat(m, 2),
   );
   const monthly = collectMatches(
     input,
     /每月(?:(最后一天)|([1-9]|[12]\d|3[01])[日号])?|\bevery\s+month\b|\bmonthly\b/gi,
     (m) => {
       if (m[1] !== undefined) {
-        return buildRepeatCandidate(m[0], m.index, '每月最后一天', {
+        return buildRepeatCandidate(m[0], m.index, t('nlp.repeat.monthlyLastDay'), {
           freq: 'MONTHLY',
           interval: 1,
           byMonthDay: -1,
@@ -385,14 +405,14 @@ export function extractRepeatCandidates(input: string): NlpCandidate[] {
       }
       if (m[2] !== undefined) {
         const day = Number.parseInt(m[2], 10);
-        return buildRepeatCandidate(m[0], m.index, `每月${day}日`, {
+        return buildRepeatCandidate(m[0], m.index, t('nlp.repeat.monthlyOnDay', { day }), {
           freq: 'MONTHLY',
           interval: 1,
           byMonthDay: day,
           anchor: 'SCHEDULE',
         });
       }
-      return buildRepeatCandidate(m[0], m.index, '每月', {
+      return buildRepeatCandidate(m[0], m.index, t('nlp.repeat.monthly'), {
         freq: 'MONTHLY',
         interval: 1,
         anchor: 'SCHEDULE',
@@ -400,7 +420,7 @@ export function extractRepeatCandidates(input: string): NlpCandidate[] {
     },
   );
   const yearly = collectMatches(input, /每年|\bevery\s+year\b|\byearly\b/gi, (m) =>
-    buildRepeatCandidate(m[0], m.index, '每年', {
+    buildRepeatCandidate(m[0], m.index, t('nlp.repeat.yearly'), {
       freq: 'YEARLY',
       interval: 1,
       anchor: 'SCHEDULE',
@@ -423,7 +443,7 @@ export function extractMeridiemDirectiveCandidates(input: string): NlpCandidate[
         rawText: token,
         start: m.index,
         end: m.index + token.length,
-        label: meridiemValue === 'pm' ? '全下午' : '全上午',
+        label: t(meridiemValue === 'pm' ? 'nlp.meridiem.pm' : 'nlp.meridiem.am'),
         meridiemValue,
       };
     },

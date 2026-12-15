@@ -3,11 +3,12 @@ import { CalendarDays, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { getLunarCalendarCellLabel } from '../../../core/lunar';
 import type { Priority, TaskEntity } from '../../../core/types';
+import { useI18n } from '../../../i18n';
 import { ScrollShadowContainer } from '../../../ui/primitives/ScrollShadowContainer';
 import { completeTaskWithRepeatAndUndo } from '../../tasks/taskActions';
 import {
   buildMonthMatrix,
-  formatDayColumnHeader,
+  formatMobileAgendaDate,
   formatMonthDayLabel,
   getWeekdayHeaderLabels,
   isWeekendColumn,
@@ -70,6 +71,7 @@ function MobileMonthDayCell({
   tasks: readonly TaskEntity[];
   onFocusDate: (dateIso: string) => void;
 }) {
+  const { locale } = useI18n();
   const { isOver, setNodeRef } = useDroppable({
     id: `day:${dateIso}`,
     data: { type: 'day', dateIso },
@@ -114,7 +116,7 @@ function MobileMonthDayCell({
       <span
         className={`tabular-readout inline-flex h-6 min-w-6 items-center justify-center rounded-[var(--radius-pill)] px-1 text-[11px] ${dayPillClass}`}
       >
-        {formatMonthDayLabel(dateIso, true)}
+        {formatMonthDayLabel(dateIso, true, locale)}
       </span>
 
       {showLunar && <MobileLunarBadge dateIso={dateIso} />}
@@ -147,9 +149,10 @@ function MobileAgendaRow({
   selected: boolean;
   onSelect: (taskId: string) => void;
 }) {
+  const { t } = useI18n();
   const isCompleted = task.status === 'completed';
   const dotColor = PRIORITY_DOT_COLOR[task.priority];
-  const timeLabel = task.isAllDay || !task.dueTime ? '全天' : task.dueTime;
+  const timeLabel = task.isAllDay || !task.dueTime ? t('calendar.timeline.allDay') : task.dueTime;
 
   return (
     <div
@@ -172,7 +175,9 @@ function MobileAgendaRow({
     >
       <button
         type="button"
-        aria-label={isCompleted ? '标记为未完成' : '标记为已完成'}
+        aria-label={
+          isCompleted ? t('calendar.task.markIncomplete') : t('calendar.task.markComplete')
+        }
         onClick={(e) => {
           e.stopPropagation();
           void completeTaskWithRepeatAndUndo(task);
@@ -222,8 +227,7 @@ function MobileMonthAgenda({
   onSelectTask: (taskId: string) => void;
   onOpenDay: (dateIso: string) => void;
 }) {
-  const { month, day } = parseIsoParts(activeDateIso);
-  const { weekdayLabel } = formatDayColumnHeader(activeDateIso);
+  const { locale, t } = useI18n();
   const isToday = activeDateIso === todayIso;
   const lunarLabel = showLunar ? getLunarCalendarCellLabel(activeDateIso) : null;
   const hasLunarTag =
@@ -232,13 +236,13 @@ function MobileMonthAgenda({
   return (
     <section
       data-testid="mobile-month-agenda"
-      aria-label="选中日期日程"
+      aria-label={t('calendar.mobile.agendaLabel')}
       className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[var(--bg-canvas)]"
     >
       <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-sidebar)] px-3.5 py-2">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
           <span className="tabular-readout shrink-0 text-[12px] font-semibold text-[var(--text-primary)]">
-            {month}月{day}日 {weekdayLabel}
+            {formatMobileAgendaDate(activeDateIso, locale)}
           </span>
           {lunarLabel && (
             <span
@@ -255,11 +259,13 @@ function MobileMonthAgenda({
           )}
           {isToday && (
             <span className="shrink-0 rounded-[var(--radius-xs)] bg-[var(--accent-subtle)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--accent-cobalt)]">
-              今天
+              {t('calendar.day.today')}
             </span>
           )}
           <span className="tabular-readout shrink-0 rounded-[var(--radius-xs)] bg-[var(--bg-hover)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
-            {tasks.length} 项
+            {tasks.length === 1
+              ? t('calendar.mobile.taskCountSingular')
+              : t('calendar.mobile.taskCountPlural', { count: tasks.length })}
           </span>
         </div>
 
@@ -269,7 +275,7 @@ function MobileMonthAgenda({
           onClick={() => onOpenDay(activeDateIso)}
           className="inline-flex h-7 shrink-0 items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-elevated)] px-2 text-[11px] font-medium text-[var(--text-primary)] transition-transform duration-[var(--dur-instant)] active:scale-95"
         >
-          <span>查看时间轴</span>
+          <span>{t('calendar.mobile.openTimeline')}</span>
           <ChevronRight className="h-3 w-3" />
         </button>
       </div>
@@ -281,9 +287,11 @@ function MobileMonthAgenda({
         {tasks.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-8 text-center">
             <CalendarDays className="mb-1.5 h-5 w-5 text-[var(--text-muted)]" />
-            <p className="text-[12px] font-medium text-[var(--text-secondary)]">当日暂无日程</p>
+            <p className="text-[12px] font-medium text-[var(--text-secondary)]">
+              {t('calendar.mobile.emptyTitle')}
+            </p>
             <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
-              点击右下角 + 添加任务，或切换至时间轴排期
+              {t('calendar.mobile.emptyHint')}
             </p>
           </div>
         ) : (
@@ -311,6 +319,7 @@ export function MobileMonthView({
   onSelectTask,
   onOpenDay,
 }: MobileMonthViewProps) {
+  const { locale } = useI18n();
   const { year, month } = parseIsoParts(anchorIso);
   const monthKey = `${year}-${month}`;
   const todayParts = parseIsoParts(todayIso);
@@ -320,7 +329,7 @@ export function MobileMonthView({
   const activeDateIso = picked?.monthKey === monthKey ? picked.dateIso : defaultFocusedIso;
 
   const matrix = buildMonthMatrix(year, month - 1, weekStart);
-  const weekdayLabels = getWeekdayHeaderLabels(weekStart);
+  const weekdayLabels = getWeekdayHeaderLabels(weekStart, locale);
 
   const getTasksForDate = (dateIso: string): TaskEntity[] => {
     const allDay = partitioned.allDayByDate[dateIso] ?? [];
@@ -340,7 +349,7 @@ export function MobileMonthView({
           const isWeekend = isWeekendColumn(colIdx, weekStart);
           return (
             <div
-              key={label}
+              key={colIdx}
               data-testid={`month-weekday-header-${colIdx}`}
               className={`min-w-0 border-r border-[var(--border-subtle)] px-1 py-2 text-center text-[11px] font-medium last:border-r-0 ${
                 isWeekend ? 'text-[var(--text-muted)]' : 'text-[var(--text-secondary)]'

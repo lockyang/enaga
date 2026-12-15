@@ -1,6 +1,7 @@
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { GripVertical, Inbox } from 'lucide-react';
 import type { Priority, TaskEntity } from '../../../core/types';
+import { useI18n } from '../../../i18n';
 import { RollingNumber } from '../../../ui/motion/RollingNumber';
 import { ScrollShadowContainer } from '../../../ui/primitives/ScrollShadowContainer';
 
@@ -67,6 +68,7 @@ interface UnscheduledDrawerProps {
 }
 
 export function UnscheduledDrawer({ tasks, selectedTaskId, onSelectTask }: UnscheduledDrawerProps) {
+  const { t } = useI18n();
   const { isOver, setNodeRef } = useDroppable({
     id: 'unscheduled-drop',
     data: { type: 'unscheduled' },
@@ -76,7 +78,7 @@ export function UnscheduledDrawer({ tasks, selectedTaskId, onSelectTask }: Unsch
     <aside
       ref={setNodeRef}
       data-testid="calendar-unscheduled"
-      aria-label="未排期任务"
+      aria-label={t('calendar.unscheduled.ariaLabel')}
       className={`flex w-full shrink-0 flex-col border-t border-[var(--border-subtle)] bg-[var(--bg-sidebar)] transition-colors duration-[var(--dur-instant)] md:w-[232px] md:border-t-0 md:border-l ${
         isOver ? 'bg-[var(--accent-subtle)]' : ''
       }`}
@@ -84,7 +86,9 @@ export function UnscheduledDrawer({ tasks, selectedTaskId, onSelectTask }: Unsch
       <div className="flex shrink-0 items-center justify-start gap-2 border-b border-[var(--border-subtle)] px-3 py-2.5 md:justify-between">
         <div className="flex items-center gap-1.5">
           <Inbox className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
-          <span className="text-[12px] font-semibold text-[var(--text-primary)]">未排期</span>
+          <span className="text-[12px] font-semibold text-[var(--text-primary)]">
+            {t('calendar.drawer.title')}
+          </span>
         </div>
         <span
           data-testid="unscheduled-count-badge"
@@ -101,7 +105,7 @@ export function UnscheduledDrawer({ tasks, selectedTaskId, onSelectTask }: Unsch
       >
         {tasks.length === 0 ? (
           <p className="px-2 py-6 text-center text-[11px] leading-4 text-[var(--text-muted)]">
-            所有任务均已排期，或将日程拖回此处取消排期
+            {t('calendar.unscheduled.empty')}
           </p>
         ) : (
           tasks.map((task) => (
