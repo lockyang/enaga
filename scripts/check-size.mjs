@@ -1,12 +1,18 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import ts from 'typescript';
+import { parseSync } from 'oxc-parser';
 
 const TARGET_DIRS = ['src', 'worker'];
 const CODE_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.mjs']);
 const ALL_EXTENSIONS = new Set([...CODE_EXTENSIONS, '.css']);
 const MAX_FILE_LINES = 500;
 const MAX_FUNCTION_LINES = 100;
+
+const FUNCTION_NODE_TYPES = new Set([
+  'FunctionDeclaration',
+  'FunctionExpression',
+  'ArrowFunctionExpression',
+]);
 
 async function collectFiles(dirPath) {
   let entries;
@@ -37,63 +43,105 @@ function countLines(content) {
   return lines.at(-1) === '' ? lines.length - 1 : lines.length;
 }
 
-function isFunctionWithBody(node) {
-  return (
-    (ts.isFunctionDeclaration(node) ||
-      ts.isFunctionExpression(node) ||
-      ts.isArrowFunction(node) ||
-      ts.isMethodDeclaration(node) ||
-      ts.isConstructorDeclaration(node) ||
-      ts.isGetAccessorDeclaration(node) ||
-      ts.isSetAccessorDeclaration(node)) &&
-    node.body !== undefined
-  );
+function buildLineStarts(content) {
+  const starts = [0];
+  for (let i = 0; i < content.length; i += 1) {
+    if (content.charCodeAt(i) === 10) {
+      starts.push(i + 1);
+    }
+  }
+  return starts;
 }
 
-function getFunctionLabel(node, sourceFile) {
-  if ('name' in node && node.name) {
-    return node.name.getText(sourceFile);
+function offsetToLine(lineStarts, offset) {
+  let lo = 0;
+  let hi = lineStarts.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (lineStarts[mid] <= offset) {
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
   }
-  if (ts.isConstructorDeclaration(node)) {
-    return 'constructor';
+  return Math.max(0, hi);
+}
+
+function getKeyLabel(key) {
+  if (!key || typeof key !== 'object') return null;
+  if (key.type === 'Identifier' || key.type === 'PrivateIdentifier') {
+    return key.name;
   }
-  if (ts.isVariableDeclaration(node.parent) && ts.isIdentifier(node.parent.name)) {
-    return node.parent.name.text;
+  if (key.type === 'Literal' && (typeof key.value === 'string' || typeof key.value === 'number')) {
+    return String(key.value);
   }
-  if (ts.isPropertyAssignment(node.parent)) {
-    return node.parent.name.getText(sourceFile);
+  return null;
+}
+
+function getFunctionLabel(node, parent) {
+  if (node.id?.name) {
+    return node.id.name;
+  }
+  if (
+    parent &&
+    (parent.type === 'MethodDefinition' ||
+      parent.type === 'Property' ||
+      parent.type === 'PropertyDefinition')
+  ) {
+    if (parent.type === 'MethodDefinition' && parent.kind === 'constructor') {
+      return 'constructor';
+    }
+    const keyLabel = getKeyLabel(parent.key);
+    if (keyLabel) return keyLabel;
+  }
+  if (parent?.type === 'VariableDeclarator' && parent.id?.type === 'Identifier') {
+    return parent.id.name;
   }
   return '<anonymous>';
 }
 
-function checkFunctions(filePath, content, violations) {
-  const ext = path.extname(filePath);
-  const scriptKind =
-    ext === '.tsx' ? ts.ScriptKind.TSX : ext === '.ts' ? ts.ScriptKind.TS : ts.ScriptKind.JS;
-  const sourceFile = ts.createSourceFile(
-    filePath,
-    content,
-    ts.ScriptTarget.Latest,
-    true,
-    scriptKind,
-  );
-
-  function visit(node) {
-    if (isFunctionWithBody(node)) {
-      const start = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile));
-      const end = sourceFile.getLineAndCharacterOfPosition(node.getEnd());
-      const lineSpan = end.line - start.line + 1;
-      if (lineSpan > MAX_FUNCTION_LINES) {
-        const label = getFunctionLabel(node, sourceFile);
-        violations.push(
-          `${filePath}:${start.line + 1} function "${label}" has ${lineSpan} lines (max ${MAX_FUNCTION_LINES})`,
-        );
-      }
+function walkAst(node, parent, visitor) {
+  if (!node || typeof node !== 'object') return;
+  if (Array.isArray(node)) {
+    for (const item of node) {
+      walkAst(item, parent, visitor);
     }
-    ts.forEachChild(node, visit);
+    return;
+  }
+  if (typeof node.type === 'string') {
+    visitor(node, parent);
+  }
+  for (const [key, value] of Object.entries(node)) {
+    if (key === 'type' || key === 'start' || key === 'end' || key === 'loc') continue;
+    if (value && typeof value === 'object') {
+      walkAst(value, typeof node.type === 'string' ? node : parent, visitor);
+    }
+  }
+}
+
+function checkFunctions(filePath, content, violations) {
+  const result = parseSync(filePath, content);
+  if (result.errors.length > 0) {
+    const first = result.errors[0];
+    violations.push(`${filePath}:1 parse error: ${first.message ?? String(first)}`);
+    return;
   }
 
-  visit(sourceFile);
+  const lineStarts = buildLineStarts(content);
+  walkAst(result.program, null, (node, parent) => {
+    if (!FUNCTION_NODE_TYPES.has(node.type) || !node.body) return;
+    const spanStart = parent?.type === 'MethodDefinition' ? parent.start : node.start;
+    const spanEnd = Math.max(spanStart, node.end - 1);
+    const startLine = offsetToLine(lineStarts, spanStart);
+    const endLine = offsetToLine(lineStarts, spanEnd);
+    const lineSpan = endLine - startLine + 1;
+    if (lineSpan > MAX_FUNCTION_LINES) {
+      const label = getFunctionLabel(node, parent);
+      violations.push(
+        `${filePath}:${startLine + 1} function "${label}" has ${lineSpan} lines (max ${MAX_FUNCTION_LINES})`,
+      );
+    }
+  });
 }
 
 async function main() {

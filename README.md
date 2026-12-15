@@ -12,7 +12,7 @@
 <p align="center">
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT" /></a>
   <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white" alt="React 19" />
-  <img src="https://img.shields.io/badge/TypeScript-5.x-3178C6?logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/TypeScript-7-3178C6?logo=typescript&logoColor=white" alt="TypeScript" />
   <img src="https://img.shields.io/badge/Cloudflare-Workers-F38020?logo=cloudflareworkers&logoColor=white" alt="Cloudflare Workers" />
   <img src="https://img.shields.io/badge/MCP-OAuth%202.1-6E56CF" alt="MCP OAuth 2.1" />
   <img src="https://img.shields.io/badge/PWA-Offline--First-5A0FC8" alt="PWA Offline-First" />
@@ -128,7 +128,7 @@ flowchart LR
 
 ### Prerequisites
 
-- **Node.js** 20+
+- **Node.js** 22.19+
 - **pnpm** (`packageManager`: `pnpm@12.23.0`)
 
 ### Local Development
@@ -144,7 +144,7 @@ pnpm dev
 pnpm format:check   # Check formatting (oxfmt)
 pnpm lint           # Lint with zero warnings (oxlint)
 pnpm check:size     # Enforce file/function size limits
-pnpm typecheck      # Type-check with tsgo
+pnpm typecheck      # Type-check with TypeScript 7 (tsc)
 pnpm test:unit      # Run Vitest unit suite
 pnpm test:e2e       # Run Playwright E2E suite
 pnpm build          # Build production frontend & service worker
@@ -255,7 +255,7 @@ enaga/
 └── docs/       # Architecture spec, design system & release checklist
 ```
 
-- **Frontend**: React 19, TypeScript (`tsgo`), Vite, Tailwind CSS v4, Radix UI, Motion, Zustand, Dexie.js, `@dnd-kit`, `lunar-typescript`
+- **Frontend**: React 19, TypeScript 7, Vite, Tailwind CSS v4, Radix UI, Motion, Zustand, Dexie.js, `@dnd-kit`, `lunar-typescript`
 - **Edge & Storage**: Cloudflare Workers, SQLite-backed Durable Objects (`UserPushScheduler`, `McpOAuthStore`), Web Crypto API, Google Drive REST API v3
 - **Quality**: `oxfmt`, `oxlint`, Vitest, Playwright, `wrangler`
 

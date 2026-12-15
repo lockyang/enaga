@@ -12,7 +12,7 @@
 <p align="center">
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT" /></a>
   <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white" alt="React 19" />
-  <img src="https://img.shields.io/badge/TypeScript-5.x-3178C6?logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/TypeScript-7-3178C6?logo=typescript&logoColor=white" alt="TypeScript" />
   <img src="https://img.shields.io/badge/Cloudflare-Workers-F38020?logo=cloudflareworkers&logoColor=white" alt="Cloudflare Workers" />
   <img src="https://img.shields.io/badge/MCP-OAuth%202.1-6E56CF" alt="MCP OAuth 2.1" />
   <img src="https://img.shields.io/badge/PWA-Offline--First-5A0FC8" alt="PWA Offline-First" />
@@ -128,7 +128,7 @@ flowchart LR
 
 ### 环境要求
 
-- **Node.js** 20+
+- **Node.js** 22.19+
 - **pnpm**（`packageManager`: `pnpm@12.23.0`）
 
 ### 本地运行
@@ -144,7 +144,7 @@ pnpm dev
 pnpm format:check   # 检查代码格式 (oxfmt)
 pnpm lint           # 静态检查，零警告要求 (oxlint)
 pnpm check:size     # 检查单文件/单函数行数上限
-pnpm typecheck      # TypeScript 类型检查 (tsgo)
+pnpm typecheck      # TypeScript 7 (tsc) 类型检查
 pnpm test:unit      # 运行 Vitest 单元测试
 pnpm test:e2e       # 运行 Playwright 端到端测试
 pnpm build          # 构建前端产物与 Service Worker
@@ -255,7 +255,7 @@ enaga/
 └── docs/       # 架构规范、设计系统与发布检查清单
 ```
 
-- **前端**：React 19、TypeScript (`tsgo`)、Vite、Tailwind CSS v4、Radix UI、Motion、Zustand、Dexie.js、`@dnd-kit`、`lunar-typescript`
+- **前端**：React 19、TypeScript 7、Vite、Tailwind CSS v4、Radix UI、Motion、Zustand、Dexie.js、`@dnd-kit`、`lunar-typescript`
 - **边缘计算与存储**：Cloudflare Workers、SQLite Durable Objects（`UserPushScheduler`、`McpOAuthStore`）、Web Crypto API、Google Drive REST API v3
 - **工程质量**：`oxfmt`、`oxlint`、Vitest、Playwright、`wrangler`
 
