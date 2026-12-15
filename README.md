@@ -210,6 +210,7 @@ Enaga exposes a remote Streamable HTTP [Model Context Protocol](https://modelcon
 
 - **Endpoint**: `https://<your-worker-domain>/mcp`
 - **Scopes**: `tasks:read`, `tasks:write`
+- **Agent Skill**: Install [`skills/enaga/SKILL.md`](./skills/enaga/SKILL.md) to give AI agents Enaga's bilingual NLP, Chinese lunar recurrence, and daily briefing workflows.
 
 <details>
 <summary>View all 13 MCP tools &amp; 5 MCP resources</summary>

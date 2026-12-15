@@ -8,6 +8,7 @@ import { McpOAuthStore } from '../../worker/index';
 import { createEmptySnapshot, createUserDriveClient } from '../../worker/mcp/driveBridge';
 import { handleMcpRequest } from '../../worker/mcp/handler';
 import { MCP_ACCESS_TOKEN_PREFIX, type McpAccessTokenPayload } from '../../worker/mcp/oauthTypes';
+import { executeMcpTool } from '../../worker/mcp/tools';
 import type { Env } from '../../worker/types';
 
 const TEST_SECRET = btoa(
@@ -395,5 +396,184 @@ describe('worker MCP tools and Streamable HTTP transport', () => {
 
     const client = createUserDriveClient(auth as never, env, strictFetch);
     await expect(client.ensureAppFolder()).resolves.toBe('folder-1');
+  });
+
+  it('infers user timezone, enriches listName/tagNames, sorts tasks, and supports listName/habitName conveniences', async () => {
+    const driveClient = new InMemoryDriveClient();
+    const env: Env = {
+      ASSETS: {
+        fetch: vi.fn(async () => new Response('ok')),
+        connect: vi.fn() as unknown as Fetcher['connect'],
+      },
+    };
+    const auth = {
+      grantId: 'grant-tz',
+      clientId: 'client-1',
+      user: { email: 'alice@example.com' },
+      refreshToken: '1//rt',
+      scopes: ['tasks:read', 'tasks:write'] as const,
+      resource: 'https://enaga.example.com/mcp',
+    };
+
+    const folderId = await driveClient.ensureAppFolder();
+    const baseSnap = createEmptySnapshot(1000);
+    baseSnap.lists.push({
+      id: 'list-work',
+      name: 'Work',
+      folderId: null,
+      color: '#3f74b8',
+      icon: 'briefcase',
+      sortOrder: 'a0',
+      sortBy: 'manual',
+      archived: false,
+      createdAt: 1000,
+      updatedAt: 1000,
+      deletedAt: null,
+      restoredAt: null,
+      fieldClock: {},
+    });
+    baseSnap.tags.push({
+      id: 'tag-urgent',
+      name: 'Urgent',
+      color: '#ef4444',
+      sortOrder: 'a0',
+      createdAt: 1000,
+      updatedAt: 1000,
+      deletedAt: null,
+      restoredAt: null,
+      fieldClock: {},
+    });
+    baseSnap.tasks.push(
+      {
+        id: 't-tz',
+        listId: 'inbox',
+        title: 'Early task',
+        content: '',
+        status: 'active',
+        completedAt: null,
+        priority: 1,
+        startDate: null,
+        dueDate: '2026-12-16',
+        dueTime: '15:00',
+        isAllDay: false,
+        timeZone: 'Asia/Shanghai',
+        repeatRule: null,
+        tags: ['tag-urgent'],
+        reminders: [30],
+        subtasks: [],
+        sortOrder: 'a1',
+        isPinned: false,
+        createdAt: 1000,
+        updatedAt: 2000,
+        deletedAt: null,
+        restoredAt: null,
+        fieldClock: {},
+      },
+      {
+        id: 't-pinned',
+        listId: 'list-work',
+        title: 'Pinned later task',
+        content: '',
+        status: 'active',
+        completedAt: null,
+        priority: 0,
+        startDate: null,
+        dueDate: '2026-12-20',
+        dueTime: null,
+        isAllDay: true,
+        timeZone: 'Asia/Shanghai',
+        repeatRule: null,
+        tags: [],
+        reminders: [],
+        subtasks: [],
+        sortOrder: 'a2',
+        isPinned: true,
+        createdAt: 1000,
+        updatedAt: 1500,
+        deletedAt: null,
+        restoredAt: null,
+        fieldClock: {},
+      },
+    );
+    baseSnap.habits.push({
+      id: 'habit-jp',
+      name: '日语学习',
+      icon: 'book',
+      color: '#4772FA',
+      frequency: 'daily',
+      targetDays: [0, 1, 2, 3, 4, 5, 6],
+      targetCountPerWeek: 7,
+      sortOrder: 'a0',
+      archived: false,
+      createdAt: 1000,
+      updatedAt: 1000,
+      deletedAt: null,
+      restoredAt: null,
+      fieldClock: {},
+    });
+    await driveClient.createActiveSnapshot(folderId, baseSnap);
+
+    // 2026-12-15T19:00:00Z is 2026-12-16 03:00 in Asia/Shanghai
+    const utcEvening = Date.UTC(2026, 11, 15, 19, 0, 0);
+    const ctx = {
+      auth: auth as never,
+      env,
+      origin: 'https://enaga.example.com',
+      driveClient,
+      now: utcEvening,
+    };
+
+    const agenda = (await executeMcpTool('get_agenda', {}, ctx)) as {
+      date: string;
+      timeZone: string;
+      dueTodayCount: number;
+      upcomingCount: number;
+      dueToday: Array<{ listName: string; tagNames: string[] }>;
+    };
+    expect(agenda.date).toBe('2026-12-16');
+    expect(agenda.timeZone).toBe('Asia/Shanghai');
+    expect(agenda.dueTodayCount).toBe(1);
+    expect(agenda.upcomingCount).toBe(1);
+    expect(agenda.dueToday[0]?.listName).toBe('Inbox');
+    expect(agenda.dueToday[0]?.tagNames).toEqual(['Urgent']);
+
+    const created = (await executeMcpTool(
+      'create_task',
+      { quickAddText: '今天下午3点复盘' },
+      ctx,
+    )) as { task: { dueDate: string; dueTime: string; timeZone: string } };
+    expect(created.task.dueDate).toBe('2026-12-16');
+    expect(created.task.dueTime).toBe('15:00');
+    expect(created.task.timeZone).toBe('Asia/Shanghai');
+
+    const updated = (await executeMcpTool(
+      'update_task',
+      { taskId: 't-tz', listName: 'Work' },
+      ctx,
+    )) as { task: { listId: string; listName: string } };
+    expect(updated.task.listId).toBe('list-work');
+    expect(updated.task.listName).toBe('Work');
+
+    const workTasks = (await executeMcpTool('list_tasks', { listName: 'work' }, ctx)) as {
+      total: number;
+      tasks: Array<{ id: string; isPinned: boolean }>;
+    };
+    expect(workTasks.total).toBe(2);
+    expect(workTasks.tasks[0]?.id).toBe('t-pinned');
+
+    const habitLog = (await executeMcpTool(
+      'log_habit',
+      { habitName: '日语学习', status: 'done' },
+      ctx,
+    )) as { log: { habitId: string; date: string; status: string } };
+    expect(habitLog.log.habitId).toBe('habit-jp');
+    expect(habitLog.log.date).toBe('2026-12-16');
+
+    const habitsList = (await executeMcpTool('list_habits', {}, ctx)) as {
+      date: string;
+      habits: Array<{ id: string; todayStatus: string | null }>;
+    };
+    expect(habitsList.date).toBe('2026-12-16');
+    expect(habitsList.habits[0]?.todayStatus).toBe('done');
   });
 });

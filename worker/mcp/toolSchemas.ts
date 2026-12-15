@@ -22,7 +22,7 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
   {
     name: 'get_agenda',
     description:
-      'Get today agenda summary including overdue tasks, due today tasks, inbox count, and active habits.',
+      'Get today agenda summary including overdue tasks, due today tasks, upcoming 7-day count, inbox count, and active habits with todayStatus.',
     requiredScope: 'tasks:read',
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
     inputSchema: {
@@ -30,7 +30,12 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
       properties: {
         date: {
           type: 'string',
-          description: 'Optional YYYY-MM-DD reference date (defaults to UTC today).',
+          description:
+            'Optional YYYY-MM-DD reference date (defaults to today in the user inferred timezone).',
+        },
+        timeZone: {
+          type: 'string',
+          description: 'Optional IANA timezone override (e.g. Asia/Shanghai).',
         },
       },
     },
@@ -38,7 +43,7 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
   {
     name: 'list_tasks',
     description:
-      'List tasks with filters such as view (inbox/today/next7/all/completed/trash), listId, tag, priority, query, or limit.',
+      'List tasks sorted by pin/due/priority with filters such as view (inbox/today/next7/all/completed/trash), listId, listName, tag, priority, query, or limit.',
     requiredScope: 'tasks:read',
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
     inputSchema: {
@@ -49,6 +54,10 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
           enum: ['inbox', 'today', 'next7', 'all', 'completed', 'trash'],
         },
         listId: { type: 'string' },
+        listName: {
+          type: 'string',
+          description: 'Case-insensitive list name (supports Inbox / 收集箱).',
+        },
         tag: { type: 'string', description: 'Tag ID or tag name.' },
         priority: { type: 'integer', enum: [0, 1, 2, 3] },
         query: {
@@ -56,6 +65,7 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
           description: 'Case-insensitive substring search across title/content.',
         },
         date: { type: 'string', description: 'Optional YYYY-MM-DD date anchor for today/next7.' },
+        timeZone: { type: 'string', description: 'Optional IANA timezone override.' },
         limit: { type: 'integer', minimum: 1, maximum: 200 },
       },
     },
@@ -87,13 +97,14 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
   },
   {
     name: 'list_habits',
-    description: 'List active habits and recent completion logs.',
+    description: 'List active habits with todayStatus and recent completion logs.',
     requiredScope: 'tasks:read',
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
     inputSchema: {
       type: 'object',
       properties: {
-        date: { type: 'string', description: 'Optional YYYY-MM-DD date to include today status.' },
+        date: { type: 'string', description: 'Optional YYYY-MM-DD date to compute todayStatus.' },
+        timeZone: { type: 'string', description: 'Optional IANA timezone override.' },
       },
     },
   },
@@ -142,6 +153,10 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
       properties: {
         taskId: { type: 'string' },
         listId: { type: 'string' },
+        listName: {
+          type: 'string',
+          description: 'Optional list name (supports Inbox / 收集箱) when listId is omitted.',
+        },
         title: { type: 'string' },
         content: { type: 'string' },
         priority: { type: 'integer', enum: [0, 1, 2, 3] },
@@ -222,18 +237,26 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
   },
   {
     name: 'log_habit',
-    description: 'Record or update a habit check-in for a specific YYYY-MM-DD date.',
+    description:
+      'Record or update a habit check-in. Either habitId or habitName is required; date defaults to today in the user inferred timezone.',
     requiredScope: 'tasks:write',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
     inputSchema: {
       type: 'object',
       properties: {
         habitId: { type: 'string' },
-        date: { type: 'string', description: 'YYYY-MM-DD' },
+        habitName: {
+          type: 'string',
+          description: 'Case-insensitive habit name when habitId is omitted.',
+        },
+        date: {
+          type: 'string',
+          description: 'Optional YYYY-MM-DD (defaults to user local today).',
+        },
+        timeZone: { type: 'string', description: 'Optional IANA timezone override.' },
         status: { type: 'string', enum: ['done', 'skipped'] },
         note: { type: 'string' },
       },
-      required: ['habitId', 'date'],
     },
   },
 ];

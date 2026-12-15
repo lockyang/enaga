@@ -21,6 +21,7 @@ import {
   type TaskSyncField,
 } from '../../src/core/types';
 import type { MutationStampContext } from './driveBridge';
+import { formatDateInTimeZone, inferUserTimeZone, toWallClockDate } from './dateTime';
 
 const SUBTASK_SYNC_FIELDS: readonly SubtaskSyncField[] = ['title', 'completed', 'sortOrder'];
 const TAG_SYNC_FIELDS: readonly TagSyncField[] = ['name', 'color', 'sortOrder'];
@@ -64,6 +65,7 @@ export interface CreateTaskParams {
 export interface UpdateTaskParams {
   taskId: string;
   listId?: string | undefined;
+  listName?: string | undefined;
   title?: string | undefined;
   content?: string | undefined;
   priority?: Priority | undefined;
@@ -160,9 +162,10 @@ export function createTaskInSnapshot(
   params: CreateTaskParams,
   stamp: MutationStampContext,
 ): { snapshot: DriveActiveSnapshot; result: TaskEntity } {
+  const effectiveTz = inferUserTimeZone(snapshot, params.timeZone);
   const parsed = params.quickAddText
     ? parseQuickAddInput(params.quickAddText, {
-        referenceDate: new Date(stamp.now),
+        referenceDate: toWallClockDate(stamp.now, effectiveTz),
         pmThresholdHour: snapshot.settings.pmThresholdHour,
       })
     : null;
@@ -215,7 +218,7 @@ export function createTaskInSnapshot(
     dueDate,
     dueTime,
     isAllDay,
-    timeZone: params.timeZone?.trim() || 'UTC',
+    timeZone: effectiveTz,
     repeatRule,
     tags,
     ...(reminders !== undefined ? { reminders } : {}),
@@ -257,6 +260,10 @@ export function updateTaskInSnapshot(
       next[field] = field === 'tags' ? resolveTagIds(snapshot, val as string[], stamp) : val;
       nextClock[field] = fieldStamp;
     }
+  }
+  if (params.listId === undefined && params.listName !== undefined) {
+    next.listId = resolveListId(snapshot, undefined, params.listName);
+    nextClock.listId = fieldStamp;
   }
   if (params.dueTime !== undefined && params.isAllDay === undefined) {
     next.isAllDay = params.dueTime === null;
@@ -421,21 +428,34 @@ export function createListInSnapshot(
 export function logHabitInSnapshot(
   snapshot: DriveActiveSnapshot,
   params: {
-    habitId: string;
-    date: string;
+    habitId?: string | undefined;
+    habitName?: string | undefined;
+    date?: string | undefined;
+    timeZone?: string | undefined;
     status?: 'done' | 'skipped' | undefined;
     note?: string | undefined;
   },
   stamp: MutationStampContext,
 ): { snapshot: DriveActiveSnapshot; result: HabitLogEntity } {
-  const habit = snapshot.habits.find((h) => h.id === params.habitId && h.deletedAt === null);
-  if (!habit) throw new Error(`Habit not found: ${params.habitId}`);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(params.date)) {
+  const idQuery = params.habitId?.trim();
+  const nameQuery = params.habitName?.trim().toLowerCase();
+  const habit = snapshot.habits.find(
+    (h) =>
+      h.deletedAt === null &&
+      (idQuery ? h.id === idQuery : nameQuery ? h.name.trim().toLowerCase() === nameQuery : false),
+  );
+  if (!habit) {
+    throw new Error(`Habit not found: ${params.habitId ?? params.habitName ?? ''}`);
+  }
+  const resolvedDate =
+    params.date?.trim() ||
+    formatDateInTimeZone(stamp.now, inferUserTimeZone(snapshot, params.timeZone));
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(resolvedDate)) {
     throw new Error('date must be YYYY-MM-DD');
   }
 
   const idx = snapshot.habitLogs.findIndex(
-    (l) => l.habitId === params.habitId && l.date === params.date && l.deletedAt === null,
+    (l) => l.habitId === habit.id && l.date === resolvedDate && l.deletedAt === null,
   );
   const status = params.status ?? 'done';
   const note = params.note ?? '';
@@ -455,8 +475,8 @@ export function logHabitInSnapshot(
 
   const created: HabitLogEntity = {
     id: crypto.randomUUID(),
-    habitId: params.habitId,
-    date: params.date,
+    habitId: habit.id,
+    date: resolvedDate,
     status,
     note,
     createdAt: stamp.ts,

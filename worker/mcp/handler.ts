@@ -19,7 +19,7 @@ import { executeMcpTool, readMcpResource } from './tools';
 import { MCP_RESOURCES, MCP_TOOLS } from './toolSchemas';
 
 const PROTOCOL_INSTRUCTIONS =
-  'Enaga personal task manager backed by Google Drive. Use list_tasks / get_agenda to inspect tasks and create_task / update_task / complete_task to manage them.';
+  'Enaga personal task manager backed by Google Drive. Start daily briefings with get_agenda (automatically infers user IANA timezone and returns overdue, dueToday, upcomingCount, inboxCount, and habit todayStatus). Tasks include listName and tagNames; list_tasks, update_task, and log_habit accept listName or habitName directly. create_task supports bilingual Chinese/English NLP quickAddText including solar and Chinese lunar dates/repeats (e.g. "明天下午3点交周报 !high #工作 ~Work", "每年农历五月初五 端午节筹备"). delete_task soft-deletes to Trash (restore=true recovers); complete_task on recurring tasks advances to nextTask.';
 
 function negotiateProtocolVersion(request: Request, params?: Record<string, unknown>): string {
   const requested =

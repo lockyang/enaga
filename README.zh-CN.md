@@ -210,6 +210,7 @@ Enaga 在 `https://<your-worker-domain>/mcp` 提供远程 Streamable HTTP [Model
 
 - **服务地址**：`https://<your-worker-domain>/mcp`
 - **权限范围**：`tasks:read`、`tasks:write`
+- **配套 Agent Skill**：可安装 [`skills/enaga/SKILL.md`](./skills/enaga/SKILL.md)，让 AI 助手直接掌握双语 NLP、中国农历重复与每日复盘工作流。
 
 <details>
 <summary>查看全部 13 个 MCP 工具与 5 个 MCP 资源</summary>
