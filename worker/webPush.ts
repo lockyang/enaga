@@ -1,4 +1,5 @@
 import { base64UrlToBytes, bytesToBase64Url } from './crypto';
+import { parseSafePublicHttpsUrl } from './urlSafety';
 
 export interface VapidConfig {
   subject: string;
@@ -27,8 +28,23 @@ export interface ExternalChannelNotification {
   offsetMinutes?: number;
 }
 
+const OUTBOUND_FETCH_TIMEOUT_MS = 10_000;
 const enc = new TextEncoder();
 const b64Json = (v: unknown) => bytesToBase64Url(enc.encode(JSON.stringify(v)));
+
+async function fetchWithTimeout(
+  fetchImpl: typeof fetch,
+  url: string,
+  init: RequestInit,
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), OUTBOUND_FETCH_TIMEOUT_MS);
+  try {
+    return await fetchImpl(url, { ...init, redirect: 'error', signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 function concatBytes(...parts: Uint8Array[]): Uint8Array<ArrayBuffer> {
   let total = 0;
@@ -168,9 +184,14 @@ export async function sendWebPush(input: {
 }): Promise<SendWebPushResult> {
   const fetchImpl = input.fetchImpl ?? fetch;
   try {
-    const endpointUrl = new URL(input.subscription.endpoint);
-    if (endpointUrl.protocol !== 'https:' && endpointUrl.protocol !== 'http:') {
-      return { ok: false, status: 0, gone: false, error: 'Unsupported push endpoint protocol' };
+    const endpointUrl = parseSafePublicHttpsUrl(input.subscription.endpoint);
+    if (!endpointUrl) {
+      return {
+        ok: false,
+        status: 0,
+        gone: false,
+        error: 'Unsupported or unsafe push endpoint URL',
+      };
     }
     const [authorization, body] = await Promise.all([
       buildVapidAuthHeader({ endpoint: endpointUrl.toString(), ...input.vapid }),
@@ -180,7 +201,7 @@ export async function sendWebPush(input: {
         authB64Url: input.subscription.auth,
       }),
     ]);
-    const res = await fetchImpl(endpointUrl.toString(), {
+    const res = await fetchWithTimeout(fetchImpl, endpointUrl.toString(), {
       method: 'POST',
       headers: {
         authorization,
@@ -212,9 +233,9 @@ export function normalizeBarkUrl(rawUrl: string): string {
     !/^https?:\/\//i.test(trimmed) && /^[A-Za-z0-9_-]{8,}$/.test(trimmed)
       ? `https://api.day.app/${trimmed}`
       : trimmed;
-  const parsed = new URL(candidate);
-  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-    throw new Error('Invalid Bark URL protocol');
+  const parsed = parseSafePublicHttpsUrl(candidate, { requirePath: true });
+  if (!parsed) {
+    throw new Error('Invalid or unsafe Bark URL');
   }
   const normalizedPath = parsed.pathname.replace(/\/+$/, '');
   if (!normalizedPath || normalizedPath === '/') {
@@ -245,9 +266,9 @@ export async function sendExternalChannel(input: {
         url: input.notification.fullUrl,
       };
     } else {
-      const parsed = new URL(input.url.trim());
-      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-        throw new Error('Invalid webhook URL protocol');
+      const parsed = parseSafePublicHttpsUrl(input.url);
+      if (!parsed) {
+        throw new Error('Invalid or unsafe webhook URL');
       }
       targetUrl = parsed.toString();
       payload = {
@@ -260,7 +281,7 @@ export async function sendExternalChannel(input: {
         sentAt: Date.now(),
       };
     }
-    const res = await fetchImpl(targetUrl, {
+    const res = await fetchWithTimeout(fetchImpl, targetUrl, {
       method: 'POST',
       headers: { 'content-type': 'application/json; charset=utf-8' },
       body: JSON.stringify(payload),

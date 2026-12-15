@@ -40,8 +40,19 @@ async function forwardToScheduler(
   return res as unknown as Response;
 }
 
-async function handlePushSession(request: Request, env: Env): Promise<Response> {
+function hasSameOriginBrowserSignal(request: Request): boolean {
   if (!isSameOriginRequest(request)) {
+    return false;
+  }
+  return Boolean(
+    request.headers.get('origin')?.trim() ||
+    request.headers.get('referer')?.trim() ||
+    request.headers.get('sec-fetch-site') === 'same-origin',
+  );
+}
+
+async function handlePushSession(request: Request, env: Env): Promise<Response> {
+  if (!hasSameOriginBrowserSignal(request)) {
     return pushJson({ error: 'forbidden_cross_origin' }, 403);
   }
   if (!env.COOKIE_ENCRYPTION_KEY) {

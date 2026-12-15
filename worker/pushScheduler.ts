@@ -1,7 +1,12 @@
 import { base64UrlToBytes } from './crypto';
 import { mintSnoozeToken, pushJson } from './pushAuth';
 import type { Env, PushChannelConfig, PushReminderInput } from './types';
+import { parseSafePublicHttpsUrl } from './urlSafety';
 import { normalizeBarkUrl, sendExternalChannel, sendWebPush } from './webPush';
+
+const MAX_SUBSCRIPTIONS = 20;
+const MAX_REMINDERS = 200;
+const TEST_PUSH_COOLDOWN_MS = 10_000;
 
 type SqlRow = Record<string, SqlStorageValue>;
 type ReminderRow = {
@@ -99,7 +104,8 @@ export class UserPushScheduler implements DurableObject {
       'CREATE TABLE IF NOT EXISTS subscriptions (endpoint TEXT PRIMARY KEY, p256dh TEXT NOT NULL, auth TEXT NOT NULL, device_label TEXT NOT NULL, updated_at INTEGER NOT NULL);' +
         'CREATE TABLE IF NOT EXISTS reminders (id TEXT PRIMARY KEY, task_id TEXT NOT NULL, title TEXT NOT NULL, fire_at INTEGER NOT NULL, offset_minutes INTEGER NOT NULL, url TEXT NOT NULL);' +
         'CREATE TABLE IF NOT EXISTS config (id INTEGER PRIMARY KEY CHECK (id = 1), web_push_enabled INTEGER NOT NULL, bark_enabled INTEGER NOT NULL, bark_url TEXT NOT NULL, webhook_enabled INTEGER NOT NULL, webhook_url TEXT NOT NULL, quiet_enabled INTEGER NOT NULL, quiet_start TEXT NOT NULL, quiet_end TEXT NOT NULL, time_zone TEXT NOT NULL);' +
-        'CREATE TABLE IF NOT EXISTS meta (id INTEGER PRIMARY KEY CHECK (id = 1), owner_key TEXT NOT NULL, origin TEXT NOT NULL);',
+        'CREATE TABLE IF NOT EXISTS meta (id INTEGER PRIMARY KEY CHECK (id = 1), owner_key TEXT NOT NULL, origin TEXT NOT NULL);' +
+        'CREATE TABLE IF NOT EXISTS rate_limits (key TEXT PRIMARY KEY, updated_at INTEGER NOT NULL);',
     );
     this.initialized = true;
   }
@@ -200,20 +206,7 @@ export class UserPushScheduler implements DurableObject {
     if (pathname === '/config' && method === 'PUT') return this.handlePutConfig(request);
     if (pathname === '/sync' && method === 'POST') return this.handleSync(request);
     if (pathname === '/snooze' && method === 'POST') return this.handleSnooze(request);
-    if (pathname === '/test' && method === 'POST')
-      return pushJson(
-        {
-          ok: true,
-          results: await this.dispatchReminder({
-            id: `test:${Date.now()}`,
-            task_id: 'test-reminder',
-            title: 'Enaga 测试提醒',
-            offset_minutes: 0,
-            url: '/tasks/today',
-          }),
-        },
-        200,
-      );
+    if (pathname === '/test' && method === 'POST') return this.handleTestPush();
     return pushJson({ error: 'not_found' }, 404);
   }
 
@@ -230,13 +223,19 @@ export class UserPushScheduler implements DurableObject {
     const auth = (b?.subscription?.keys?.auth ?? b?.auth ?? '').trim();
     const label = (b?.deviceLabel ?? 'Browser').trim().slice(0, 80) || 'Browser';
     try {
-      const u = new URL(endpoint);
-      if (u.protocol !== 'https:' && u.protocol !== 'http:') throw new Error('bad url');
+      if (!parseSafePublicHttpsUrl(endpoint)) throw new Error('bad url');
       const pub = base64UrlToBytes(p256dh);
       if (pub.byteLength !== 65 || pub[0] !== 0x04 || base64UrlToBytes(auth).byteLength !== 16)
         throw new Error('bad keys');
     } catch {
       return pushJson({ error: 'invalid_subscription' }, 400);
+    }
+    const existing = this.qFirst<SqlRow>(
+      'SELECT endpoint FROM subscriptions WHERE endpoint = ?',
+      endpoint,
+    );
+    if (!existing && this.count('subscriptions') >= MAX_SUBSCRIPTIONS) {
+      return pushJson({ error: 'subscription_limit_exceeded' }, 400);
     }
     this.sql.exec(
       'INSERT OR REPLACE INTO subscriptions (endpoint, p256dh, auth, device_label, updated_at) VALUES (?, ?, ?, ?, ?)',
@@ -266,8 +265,7 @@ export class UserPushScheduler implements DurableObject {
       if (next.barkUrl) next.barkUrl = normalizeBarkUrl(next.barkUrl);
       else if (next.barkEnabled) return pushJson({ error: 'invalid_bark_url' }, 400);
       if (next.webhookUrl) {
-        const u = new URL(next.webhookUrl);
-        if (u.protocol !== 'https:' && u.protocol !== 'http:') throw new Error('bad protocol');
+        if (!parseSafePublicHttpsUrl(next.webhookUrl)) throw new Error('bad webhook url');
       } else if (next.webhookEnabled) return pushJson({ error: 'invalid_webhook_url' }, 400);
     } catch {
       return pushJson({ error: 'invalid_channel_url' }, 400);
@@ -284,6 +282,7 @@ export class UserPushScheduler implements DurableObject {
     } | null;
     if (!b || !Array.isArray(b.reminders))
       return pushJson({ error: 'invalid_reminders_payload' }, 400);
+    if (b.reminders.length > MAX_REMINDERS) return pushJson({ error: 'too_many_reminders' }, 400);
     if (b.timeZone || b.quietHours) {
       this.saveConfig(
         mergeConfig(this.loadConfig(), {
@@ -296,10 +295,13 @@ export class UserPushScheduler implements DurableObject {
     }
     this.sql.exec("DELETE FROM reminders WHERE id NOT LIKE 'snooze:%'");
     for (const r of b.reminders) {
+      const title = typeof r.title === 'string' ? r.title.trim().slice(0, 200) : '';
+      const url =
+        typeof r.url === 'string' && r.url.trim() ? r.url.trim().slice(0, 512) : '/tasks/today';
       if (
         !r.id ||
         !r.taskId ||
-        !r.title ||
+        !title ||
         typeof r.fireAt !== 'number' ||
         !Number.isFinite(r.fireAt)
       )
@@ -307,12 +309,12 @@ export class UserPushScheduler implements DurableObject {
       this.upsertReminder(
         r.id,
         r.taskId,
-        r.title,
+        title,
         r.fireAt,
         typeof r.offsetMinutes === 'number' && Number.isFinite(r.offsetMinutes)
           ? r.offsetMinutes
           : 0,
-        r.url || '/tasks/today',
+        url,
       );
     }
     await this.rescheduleAlarm();
@@ -428,6 +430,35 @@ export class UserPushScheduler implements DurableObject {
       barkOk: await sendExt('bark', cfg.barkEnabled, cfg.barkUrl),
       webhookOk: await sendExt('webhook', cfg.webhookEnabled, cfg.webhookUrl),
     };
+  }
+
+  private async handleTestPush(): Promise<Response> {
+    const now = Date.now();
+    const prev = this.qFirst<{ updated_at: number }>(
+      'SELECT updated_at FROM rate_limits WHERE key = ?',
+      'test_push',
+    )?.updated_at;
+    if (typeof prev === 'number' && now - prev < TEST_PUSH_COOLDOWN_MS) {
+      return pushJson({ error: 'rate_limited' }, 429);
+    }
+    this.sql.exec(
+      'INSERT OR REPLACE INTO rate_limits (key, updated_at) VALUES (?, ?)',
+      'test_push',
+      now,
+    );
+    return pushJson(
+      {
+        ok: true,
+        results: await this.dispatchReminder({
+          id: `test:${now}`,
+          task_id: 'test-reminder',
+          title: 'Enaga 测试提醒',
+          offset_minutes: 0,
+          url: '/tasks/today',
+        }),
+      },
+      200,
+    );
   }
 
   async alarm(): Promise<void> {

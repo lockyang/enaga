@@ -364,6 +364,48 @@ describe('worker web push cryptography', () => {
       offsetMinutes: 15,
     });
   });
+
+  it('rejects unsafe URLs in normalizeBarkUrl/sendExternalChannel and passes redirect:error', async () => {
+    const unsafeUrls = [
+      'http://api.day.app/device-key',
+      'https://localhost/device-key',
+      'https://127.0.0.1/device-key',
+      'https://169.254.169.254/latest/meta-data',
+      'https://10.0.0.1/device-key',
+      'https://foo.internal/device-key',
+      'https://user:pass@example.com/device-key',
+    ];
+    for (const badUrl of unsafeUrls) {
+      expect(() => normalizeBarkUrl(badUrl)).toThrow();
+      const barkRes = await sendExternalChannel({
+        kind: 'bark',
+        url: badUrl,
+        notification: { title: 't', body: 'b', fullUrl: 'https://enaga.example.com' },
+      });
+      expect(barkRes.ok).toBe(false);
+      const webhookRes = await sendExternalChannel({
+        kind: 'webhook',
+        url: badUrl,
+        notification: { title: 't', body: 'b', fullUrl: 'https://enaga.example.com' },
+      });
+      expect(webhookRes.ok).toBe(false);
+    }
+
+    let capturedInit: RequestInit | undefined;
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      capturedInit = init;
+      return new Response('ok', { status: 200 });
+    });
+    const okRes = await sendExternalChannel({
+      kind: 'webhook',
+      url: 'https://hooks.example.com/redirect-check',
+      notification: { title: 't', body: 'b', fullUrl: 'https://enaga.example.com' },
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+    expect(okRes).toEqual({ ok: true, status: 200 });
+    expect(capturedInit?.redirect).toBe('error');
+    expect(capturedInit?.signal).toBeInstanceOf(AbortSignal);
+  });
 });
 
 describe('worker push routes & UserPushScheduler', () => {
@@ -654,5 +696,143 @@ describe('worker push routes & UserPushScheduler', () => {
     });
     await harness?.scheduler.alarm();
     expect(dispatchedRequests).toHaveLength(0);
+  });
+
+  it('enforces same-origin browser signals, SSRF url checks, subscription/reminder limits, and test push cooldown', async () => {
+    const ua = await generateUaSubscriptionKeys();
+    const harnesses = new Map<string, MockSchedulerHarness>();
+    const fetchMock = vi.fn(async () => new Response('ok', { status: 200 }));
+    let envRef!: Env;
+    const namespace = createPushNamespace(
+      harnesses,
+      () => envRef,
+      fetchMock as unknown as typeof fetch,
+    );
+    envRef = {
+      ASSETS: {
+        fetch: vi.fn(async () => new Response('ok')),
+        connect: vi.fn() as unknown as Fetcher['connect'],
+      },
+      COOKIE_ENCRYPTION_KEY: TEST_SECRET,
+      PUSH_SCHEDULER: namespace,
+    };
+
+    const callApi = (path: string, init: RequestInit = {}) =>
+      worker.fetch(
+        new Request(`https://app.enaga.test${path}`, init) as unknown as Parameters<
+          typeof worker.fetch
+        >[0],
+        envRef,
+      ) as unknown as Promise<Response>;
+
+    // Headerless POST /api/push/session returns 403
+    const headerlessSessionRes = await callApi('/api/push/session', { method: 'POST' });
+    expect(headerlessSessionRes.status).toBe(403);
+    expect(await headerlessSessionRes.json()).toEqual({ error: 'forbidden_cross_origin' });
+
+    // GET /api/push/config without origin still returns 401
+    expect((await callApi('/api/push/config')).status).toBe(401);
+
+    // Valid same-origin session works and returns pushToken
+    const sessionRes = await callApi('/api/push/session', {
+      method: 'POST',
+      headers: { 'sec-fetch-site': 'same-origin' },
+    });
+    expect(sessionRes.status).toBe(200);
+    const { pushToken } = (await sessionRes.json()) as { pushToken: string };
+    const authHeaders = {
+      origin: 'https://app.enaga.test',
+      'content-type': 'application/json',
+      [PUSH_TOKEN_HEADER]: pushToken,
+    };
+
+    // PUT /api/push/config and POST /api/push/subscribe reject unsafe URLs
+    const unsafeUrls = [
+      'http://hooks.example.com/hook',
+      'https://localhost/hook',
+      'https://127.0.0.1/hook',
+      'https://169.254.169.254/latest/meta-data',
+      'https://10.0.0.1/hook',
+      'https://foo.internal/hook',
+      'https://user:pass@example.com/hook',
+    ];
+    for (const badUrl of unsafeUrls) {
+      const cfgBarkRes = await callApi('/api/push/config', {
+        method: 'PUT',
+        headers: authHeaders,
+        body: JSON.stringify({ barkEnabled: true, barkUrl: badUrl }),
+      });
+      expect(cfgBarkRes.status).toBe(400);
+
+      const cfgWebhookRes = await callApi('/api/push/config', {
+        method: 'PUT',
+        headers: authHeaders,
+        body: JSON.stringify({ webhookEnabled: true, webhookUrl: badUrl }),
+      });
+      expect(cfgWebhookRes.status).toBe(400);
+
+      const subBadRes = await callApi('/api/push/subscribe', {
+        method: 'POST',
+        headers: authHeaders,
+        body: JSON.stringify({
+          subscription: {
+            endpoint: badUrl,
+            keys: { p256dh: ua.p256dhB64Url, auth: ua.authB64Url },
+          },
+        }),
+      });
+      expect(subBadRes.status).toBe(400);
+    }
+
+    // POST /api/push/sync with > 200 reminders returns 400 (too_many_reminders)
+    const tooMany = Array.from({ length: 201 }, (_, i) => ({
+      id: `r-${i}`,
+      taskId: `t-${i}`,
+      title: `Task ${i}`,
+      fireAt: Date.now() + 60_000,
+      offsetMinutes: 0,
+      url: '/tasks/today',
+    }));
+    const syncOverflowRes = await callApi('/api/push/sync', {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ reminders: tooMany }),
+    });
+    expect(syncOverflowRes.status).toBe(400);
+    expect(await syncOverflowRes.json()).toEqual({ error: 'too_many_reminders' });
+
+    // POST /api/push/subscribe caps at 20 distinct subscriptions and rejects the 21st
+    for (let i = 1; i <= 20; i += 1) {
+      const res = await callApi('/api/push/subscribe', {
+        method: 'POST',
+        headers: authHeaders,
+        body: JSON.stringify({
+          subscription: {
+            endpoint: `https://push.example.com/sub-${i}`,
+            keys: { p256dh: ua.p256dhB64Url, auth: ua.authB64Url },
+          },
+        }),
+      });
+      expect(res.status).toBe(200);
+    }
+    const sub21Res = await callApi('/api/push/subscribe', {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({
+        subscription: {
+          endpoint: 'https://push.example.com/sub-21',
+          keys: { p256dh: ua.p256dhB64Url, auth: ua.authB64Url },
+        },
+      }),
+    });
+    expect(sub21Res.status).toBe(400);
+    expect(await sub21Res.json()).toEqual({ error: 'subscription_limit_exceeded' });
+
+    // Rapid back-to-back POST /api/push/test returns 200 then 429 (rate_limited)
+    const test1 = await callApi('/api/push/test', { method: 'POST', headers: authHeaders });
+    expect(test1.status).toBe(200);
+    const test2 = await callApi('/api/push/test', { method: 'POST', headers: authHeaders });
+    expect(test2.status).toBe(429);
+    expect(await test2.json()).toEqual({ error: 'rate_limited' });
   });
 });

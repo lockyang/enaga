@@ -11,7 +11,15 @@ coverage/
 # Environment & OS files
 .env
 .env.local
+.env.*
+!.env.example
 .DS_Store
+
+# Private keys & certificates
+*.pem
+*.key
+*.p12
+*.pfx
 
 # Local Wrangler config & secrets (never commit)
 .dev.vars

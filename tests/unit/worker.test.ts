@@ -11,8 +11,7 @@ const EXPECTED_SECURITY_HEADERS: Record<string, string> = {
   'permissions-policy': 'camera=(), geolocation=(), microphone=()',
   'cross-origin-opener-policy': 'same-origin-allow-popups',
   'cross-origin-resource-policy': 'same-origin',
-  'content-security-policy-report-only':
-    "frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
+  'content-security-policy': "frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
 };
 
 function expectSecurityHeaders(res: Response) {

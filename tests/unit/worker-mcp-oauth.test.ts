@@ -511,4 +511,367 @@ describe('worker MCP OAuth 2.1', () => {
     expect(writeDenied.headers.get('www-authenticate')).toContain('error="insufficient_scope"');
     expect(writeDenied.headers.get('www-authenticate')).toContain('scope="tasks:write"');
   });
+
+  it('hardens CIMD fetch against redirects, oversized payloads, and unsafe URLs', async () => {
+    const env = createEnv();
+
+    const okFetch = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            client_id: 'https://agent.example.com/oauth/client.json',
+            client_name: 'Safe Agent',
+            redirect_uris: ['https://agent.example.com/callback'],
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        ),
+    ) as unknown as typeof fetch;
+
+    const okAuth = await handleMcpOAuthRequest(
+      new Request(
+        'https://enaga.example.com/oauth/authorize?response_type=code&client_id=https://agent.example.com/oauth/client.json&redirect_uri=https://agent.example.com/callback&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256',
+      ),
+      env,
+      okFetch,
+    );
+    expect(okAuth.status).toBe(200);
+    expect(okFetch).toHaveBeenCalledWith(
+      'https://agent.example.com/oauth/client.json',
+      expect.objectContaining({ redirect: 'error' }),
+    );
+
+    const oversizedFetch = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            client_id: 'https://big.example.com/oauth/client.json',
+            client_name: 'x'.repeat(33_000),
+            redirect_uris: ['https://big.example.com/callback'],
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        ),
+    ) as unknown as typeof fetch;
+
+    const oversizedRes = await handleMcpOAuthRequest(
+      new Request(
+        'https://enaga.example.com/oauth/authorize?response_type=code&client_id=https://big.example.com/oauth/client.json&redirect_uri=https://big.example.com/callback&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256',
+      ),
+      env,
+      oversizedFetch,
+    );
+    expect(oversizedRes.status).toBe(400);
+
+    const tooManyRedirectsFetch = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            client_id: 'https://many.example.com/oauth/client.json',
+            redirect_uris: Array.from({ length: 11 }, (_, i) => `https://many.example.com/cb/${i}`),
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        ),
+    ) as unknown as typeof fetch;
+
+    const tooManyRes = await handleMcpOAuthRequest(
+      new Request(
+        'https://enaga.example.com/oauth/authorize?response_type=code&client_id=https://many.example.com/oauth/client.json&redirect_uri=https://many.example.com/cb/0&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256',
+      ),
+      env,
+      tooManyRedirectsFetch,
+    );
+    expect(tooManyRes.status).toBe(400);
+
+    const blockedFetch = vi.fn();
+    for (const unsafeClientId of [
+      'https://127.0.0.1/client.json',
+      'https://10.0.0.1/client.json',
+      'https://user:pass@agent.example.com/client.json',
+      'https://service.internal/client.json',
+      'https://localhost/client.json',
+    ]) {
+      const res = await handleMcpOAuthRequest(
+        new Request(
+          `https://enaga.example.com/oauth/authorize?response_type=code&client_id=${encodeURIComponent(unsafeClientId)}&redirect_uri=https://agent.example.com/callback&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256`,
+        ),
+        env,
+        blockedFetch as unknown as typeof fetch,
+      );
+      expect(res.status).toBe(400);
+    }
+    expect(blockedFetch).not.toHaveBeenCalled();
+  });
+
+  it('enforces DCR size limits, redirect_uris cap, per-IP rate limits, and MAX_REGISTERED_CLIENTS', async () => {
+    const { namespace, db } = createOAuthStoreNamespace();
+    const env: Env = {
+      ...createEnv(),
+      MCP_OAUTH_STORE: namespace,
+    };
+
+    const tooManyUris = await handleMcpOAuthRequest(
+      new Request('https://enaga.example.com/oauth/register', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          redirect_uris: Array.from({ length: 11 }, (_, i) => `http://127.0.0.1:4321/cb/${i}`),
+        }),
+      }),
+      env,
+    );
+    expect(tooManyUris.status).toBe(400);
+    expect((await tooManyUris.json()) as { error: string }).toMatchObject({
+      error: 'invalid_redirect_uri',
+    });
+
+    const tooLargeBody = await handleMcpOAuthRequest(
+      new Request('https://enaga.example.com/oauth/register', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          client_name: 'a'.repeat(17_000),
+          redirect_uris: ['http://127.0.0.1:4321/cb'],
+        }),
+      }),
+      env,
+    );
+    expect(tooLargeBody.status).toBe(400);
+    expect((await tooLargeBody.json()) as { error: string }).toMatchObject({
+      error: 'invalid_client_metadata',
+    });
+
+    for (let i = 0; i < 20; i += 1) {
+      const ok = await handleMcpOAuthRequest(
+        new Request('https://enaga.example.com/oauth/register', {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'cf-connecting-ip': '203.0.113.10',
+          },
+          body: JSON.stringify({ redirect_uris: ['http://127.0.0.1:4321/cb'] }),
+        }),
+        env,
+      );
+      expect(ok.status).toBe(201);
+    }
+
+    const ipLimited = await handleMcpOAuthRequest(
+      new Request('https://enaga.example.com/oauth/register', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'cf-connecting-ip': '203.0.113.10',
+        },
+        body: JSON.stringify({ redirect_uris: ['http://127.0.0.1:4321/cb'] }),
+      }),
+      env,
+    );
+    expect(ipLimited.status).toBe(429);
+    expect((await ipLimited.json()) as { error: string }).toMatchObject({
+      error: 'temporarily_unavailable',
+    });
+
+    const otherIpOk = await handleMcpOAuthRequest(
+      new Request('https://enaga.example.com/oauth/register', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'cf-connecting-ip': '203.0.113.11',
+        },
+        body: JSON.stringify({ redirect_uris: ['http://127.0.0.1:4321/cb'] }),
+      }),
+      env,
+    );
+    expect(otherIpOk.status).toBe(201);
+
+    // Fill remaining slots up to MAX_REGISTERED_CLIENTS (256) with active (non-stale) clients
+    const nowSec = Math.floor(Date.now() / 1000);
+    const existingCount = Number(
+      (db.prepare('SELECT COUNT(*) AS cnt FROM oauth_clients').get() as { cnt: number }).cnt,
+    );
+    const insertStmt = db.prepare(
+      'INSERT INTO oauth_clients (client_id, client_name, redirect_uris_json, token_endpoint_auth_method, client_secret_hash, grant_types_json, response_types_json, created_at) VALUES (?, ?, ?, ?, NULL, ?, ?, ?)',
+    );
+    for (let i = existingCount; i < 256; i += 1) {
+      insertStmt.run(
+        `enaga_fill_${i}`,
+        'Filler',
+        '["http://127.0.0.1:4321/cb"]',
+        'none',
+        '["authorization_code"]',
+        '["code"]',
+        nowSec,
+      );
+    }
+
+    const clientCapReached = await handleMcpOAuthRequest(
+      new Request('https://enaga.example.com/oauth/register', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'cf-connecting-ip': '203.0.113.12',
+        },
+        body: JSON.stringify({ redirect_uris: ['http://127.0.0.1:4321/cb'] }),
+      }),
+      env,
+    );
+    expect(clientCapReached.status).toBe(429);
+    expect((await clientCapReached.json()) as { error: string }).toMatchObject({
+      error: 'temporarily_unavailable',
+    });
+  });
+
+  it('requires client authentication to revoke confidential client tokens per RFC 7009', async () => {
+    const env = createEnv();
+    const confidential = await completeFullAuthFlow(env, { authMethod: 'client_secret_post' });
+
+    const otherReg = await handleMcpOAuthRequest(
+      new Request('https://enaga.example.com/oauth/register', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          client_name: 'Other Confidential Client',
+          redirect_uris: ['http://127.0.0.1:4321/cb'],
+          token_endpoint_auth_method: 'client_secret_post',
+        }),
+      }),
+      env,
+    );
+    expect(otherReg.status).toBe(201);
+    const otherClient = (await otherReg.json()) as { client_id: string; client_secret: string };
+
+    // Unauthenticated revocation of confidential client token -> 401
+    const unauthRevoke = await handleMcpOAuthRequest(
+      new Request('https://enaga.example.com/oauth/revoke', {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ token: confidential.tokens.access_token }),
+      }),
+      env,
+    );
+    expect(unauthRevoke.status).toBe(401);
+
+    // Wrong client credentials -> 401
+    const wrongClientRevoke = await handleMcpOAuthRequest(
+      new Request('https://enaga.example.com/oauth/revoke', {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          token: confidential.tokens.refresh_token,
+          client_id: otherClient.client_id,
+          client_secret: otherClient.client_secret,
+        }),
+      }),
+      env,
+    );
+    expect(wrongClientRevoke.status).toBe(401);
+
+    // Wrong client secret -> 401
+    const wrongSecretRevoke = await handleMcpOAuthRequest(
+      new Request('https://enaga.example.com/oauth/revoke', {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          token: confidential.tokens.access_token,
+          client_id: confidential.client.client_id,
+          client_secret: 'wrong-secret',
+        }),
+      }),
+      env,
+    );
+    expect(wrongSecretRevoke.status).toBe(401);
+
+    // Token is still active
+    const stillActive = await handleMcpRequest(
+      new Request('https://enaga.example.com/mcp', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${confidential.tokens.access_token}`,
+        },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }),
+      }),
+      env,
+    );
+    expect(stillActive.status).toBe(200);
+
+    // Valid confidential client credentials -> 200 and revokes grant
+    const validRevoke = await handleMcpOAuthRequest(
+      new Request('https://enaga.example.com/oauth/revoke', {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          token: confidential.tokens.access_token,
+          client_id: confidential.client.client_id,
+          client_secret: confidential.client.client_secret!,
+        }),
+      }),
+      env,
+    );
+    expect(validRevoke.status).toBe(200);
+
+    const afterRevoke = await handleMcpRequest(
+      new Request('https://enaga.example.com/mcp', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${confidential.tokens.access_token}`,
+        },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'ping' }),
+      }),
+      env,
+    );
+    expect(afterRevoke.status).toBe(401);
+
+    // Public client cross-client revocation returns 200 without revoking, while own unauth succeeds
+    const pub = await completeFullAuthFlow(env, { authMethod: 'none' });
+    const crossClientPublicRevoke = await handleMcpOAuthRequest(
+      new Request('https://enaga.example.com/oauth/revoke', {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          token: pub.tokens.access_token,
+          client_id: otherClient.client_id,
+          client_secret: otherClient.client_secret,
+        }),
+      }),
+      env,
+    );
+    expect(crossClientPublicRevoke.status).toBe(200);
+
+    const pubStillActive = await handleMcpRequest(
+      new Request('https://enaga.example.com/mcp', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${pub.tokens.access_token}`,
+        },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'ping' }),
+      }),
+      env,
+    );
+    expect(pubStillActive.status).toBe(200);
+
+    const pubOwnRevoke = await handleMcpOAuthRequest(
+      new Request('https://enaga.example.com/oauth/revoke', {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ token: pub.tokens.access_token }),
+      }),
+      env,
+    );
+    expect(pubOwnRevoke.status).toBe(200);
+
+    const pubAfterRevoke = await handleMcpRequest(
+      new Request('https://enaga.example.com/mcp', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${pub.tokens.access_token}`,
+        },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 4, method: 'ping' }),
+      }),
+      env,
+    );
+    expect(pubAfterRevoke.status).toBe(401);
+  });
 });

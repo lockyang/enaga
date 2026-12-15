@@ -18,10 +18,7 @@ const SECURITY_HEADERS: ReadonlyArray<readonly [string, string]> = [
   ['Permissions-Policy', 'camera=(), geolocation=(), microphone=()'],
   ['Cross-Origin-Opener-Policy', 'same-origin-allow-popups'],
   ['Cross-Origin-Resource-Policy', 'same-origin'],
-  [
-    'Content-Security-Policy-Report-Only',
-    "frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
-  ],
+  ['Content-Security-Policy', "frame-ancestors 'none'; object-src 'none'; base-uri 'none'"],
 ];
 
 const API_VARY_HEADERS = ['Sec-Fetch-Dest', 'Sec-Fetch-Mode', 'Sec-Fetch-Site'] as const;

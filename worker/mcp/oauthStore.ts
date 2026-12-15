@@ -7,6 +7,12 @@ import type {
   TokenEndpointAuthMethod,
 } from './oauthTypes';
 
+export const MAX_REGISTERED_CLIENTS = 256;
+export const STALE_CLIENT_TTL_SEC = 90 * 86_400;
+export const DCR_WINDOW_MS = 60_000;
+export const DCR_MAX_PER_IP = 20;
+export const DCR_MAX_GLOBAL = 100;
+
 function storeJson(payload: unknown, status = 200): Response {
   return new Response(JSON.stringify(payload), {
     status,
@@ -87,7 +93,8 @@ export class McpOAuthStore implements DurableObject {
         'CREATE TABLE IF NOT EXISTS oauth_flows (flow_id TEXT PRIMARY KEY, client_id TEXT NOT NULL, client_name TEXT NOT NULL, redirect_uri TEXT NOT NULL, state TEXT, code_challenge TEXT NOT NULL, scope TEXT NOT NULL, resource TEXT NOT NULL, expires_at INTEGER NOT NULL);' +
         'CREATE TABLE IF NOT EXISTS oauth_codes (code_hash TEXT PRIMARY KEY, client_id TEXT NOT NULL, redirect_uri TEXT NOT NULL, code_challenge TEXT NOT NULL, scope TEXT NOT NULL, resource TEXT NOT NULL, encrypted_credentials TEXT NOT NULL, expires_at INTEGER NOT NULL, used_at INTEGER, grant_id TEXT);' +
         'CREATE TABLE IF NOT EXISTS oauth_grants (grant_id TEXT PRIMARY KEY, client_id TEXT NOT NULL, user_email TEXT NOT NULL, scope TEXT NOT NULL, resource TEXT NOT NULL, encrypted_credentials TEXT NOT NULL, created_at INTEGER NOT NULL, revoked_at INTEGER);' +
-        'CREATE TABLE IF NOT EXISTS oauth_refresh_tokens (token_hash TEXT PRIMARY KEY, grant_id TEXT NOT NULL, expires_at INTEGER NOT NULL, rotated_at INTEGER);',
+        'CREATE TABLE IF NOT EXISTS oauth_refresh_tokens (token_hash TEXT PRIMARY KEY, grant_id TEXT NOT NULL, expires_at INTEGER NOT NULL, rotated_at INTEGER);' +
+        'CREATE TABLE IF NOT EXISTS oauth_rate_limits (bucket TEXT PRIMARY KEY, count INTEGER NOT NULL, window_start INTEGER NOT NULL);',
     );
     this.initialized = true;
   }
@@ -121,6 +128,9 @@ export class McpOAuthStore implements DurableObject {
     if (url.pathname === '/grants/active' && method === 'GET') {
       return this.handleCheckGrantActive(url);
     }
+    if (url.pathname === '/grants/lookup' && method === 'POST') {
+      return this.handleLookupGrant(await request.json());
+    }
     if (url.pathname === '/grants/revoke' && method === 'POST') {
       return this.handleRevokeGrant(await request.json());
     }
@@ -141,8 +151,87 @@ export class McpOAuthStore implements DurableObject {
     return storeJson({ client: rowToClient(rows[0]) });
   }
 
+  private getRateLimitCount(bucket: string, now: number): number | null {
+    const rows = this.sql
+      .exec('SELECT count, window_start FROM oauth_rate_limits WHERE bucket = ?', bucket)
+      .toArray();
+    if (!rows[0] || now - Number(rows[0].window_start) >= DCR_WINDOW_MS) {
+      return null;
+    }
+    return Number(rows[0].count);
+  }
+
+  private incrementRateLimit(bucket: string, now: number): void {
+    if (this.getRateLimitCount(bucket, now) !== null) {
+      this.sql.exec('UPDATE oauth_rate_limits SET count = count + 1 WHERE bucket = ?', bucket);
+      return;
+    }
+    this.sql.exec(
+      'INSERT OR REPLACE INTO oauth_rate_limits (bucket, count, window_start) VALUES (?, 1, ?)',
+      bucket,
+      now,
+    );
+  }
+
+  private pruneExpiredArtifacts(now: number): void {
+    this.sql.exec('DELETE FROM oauth_codes WHERE expires_at <= ? AND used_at IS NULL', now);
+    this.sql.exec('DELETE FROM oauth_refresh_tokens WHERE expires_at <= ?', now);
+  }
+
+  private resolveTargetGrantId(grantId?: string, refreshTokenHash?: string): string | null {
+    if (grantId) {
+      return grantId;
+    }
+    if (refreshTokenHash) {
+      const rows = this.sql
+        .exec('SELECT grant_id FROM oauth_refresh_tokens WHERE token_hash = ?', refreshTokenHash)
+        .toArray();
+      if (rows[0]?.grant_id) {
+        return String(rows[0].grant_id);
+      }
+    }
+    return null;
+  }
+
   private handlePutClient(raw: unknown): Response {
-    const c = raw as McpRegisteredClient;
+    const {
+      clientIp,
+      now: rawNow,
+      ...c
+    } = raw as McpRegisteredClient & {
+      clientIp?: string;
+      now?: number;
+    };
+    const now = typeof rawNow === 'number' ? rawNow : Date.now();
+    const ip =
+      typeof clientIp === 'string' && clientIp.trim().length > 0 ? clientIp.trim() : 'unknown';
+    const ipBucket = `ip:${ip}`;
+
+    this.sql.exec('DELETE FROM oauth_rate_limits WHERE window_start <= ?', now - DCR_WINDOW_MS);
+    if (
+      (this.getRateLimitCount(ipBucket, now) ?? 0) >= DCR_MAX_PER_IP ||
+      (this.getRateLimitCount('global', now) ?? 0) >= DCR_MAX_GLOBAL
+    ) {
+      return storeJson({ ok: false, error: 'rate_limited' }, 429);
+    }
+    this.incrementRateLimit(ipBucket, now);
+    this.incrementRateLimit('global', now);
+
+    const existing = this.sql
+      .exec('SELECT 1 FROM oauth_clients WHERE client_id = ?', c.clientId)
+      .toArray();
+    if (existing.length === 0) {
+      const staleCutoff = Math.floor(now / 1000) - STALE_CLIENT_TTL_SEC;
+      this.sql.exec(
+        'DELETE FROM oauth_clients WHERE created_at < ? AND NOT EXISTS (SELECT 1 FROM oauth_grants g WHERE g.client_id = oauth_clients.client_id AND g.revoked_at IS NULL)',
+        staleCutoff,
+      );
+      const countRows = this.sql.exec('SELECT COUNT(*) AS cnt FROM oauth_clients').toArray();
+      if (Number(countRows[0]?.cnt ?? 0) >= MAX_REGISTERED_CLIENTS) {
+        return storeJson({ ok: false, error: 'client_limit_reached' }, 429);
+      }
+    }
+
     this.sql.exec(
       'INSERT OR REPLACE INTO oauth_clients (client_id, client_name, redirect_uris_json, token_endpoint_auth_method, client_secret_hash, grant_types_json, response_types_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
       c.clientId,
@@ -190,7 +279,7 @@ export class McpOAuthStore implements DurableObject {
   private handlePutCode(raw: unknown): Response {
     const c = raw as McpCodeRecord & { now?: number };
     const now = typeof c.now === 'number' ? c.now : Date.now();
-    this.sql.exec('DELETE FROM oauth_codes WHERE expires_at <= ? AND used_at IS NULL', now);
+    this.pruneExpiredArtifacts(now);
     this.sql.exec(
       'INSERT INTO oauth_codes (code_hash, client_id, redirect_uri, code_challenge, scope, resource, encrypted_credentials, expires_at, used_at, grant_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL)',
       c.codeHash,
@@ -235,8 +324,11 @@ export class McpOAuthStore implements DurableObject {
       refreshTokenHash: string;
       refreshExpiresAt: number;
       codeHash?: string;
+      now?: number;
     };
     const g = body.grant;
+    const now = typeof body.now === 'number' ? body.now : Date.now();
+    this.pruneExpiredArtifacts(now);
     this.sql.exec(
       'INSERT INTO oauth_grants (grant_id, client_id, user_email, scope, resource, encrypted_credentials, created_at, revoked_at) VALUES (?, ?, ?, ?, ?, ?, ?, NULL)',
       g.grantId,
@@ -272,21 +364,34 @@ export class McpOAuthStore implements DurableObject {
     return storeJson({ active });
   }
 
+  private handleLookupGrant(raw: unknown): Response {
+    const { grantId, refreshTokenHash } = raw as {
+      grantId?: string;
+      refreshTokenHash?: string;
+    };
+    const targetGrantId = this.resolveTargetGrantId(grantId, refreshTokenHash);
+    if (!targetGrantId) {
+      return storeJson({ grantId: null, clientId: null });
+    }
+    const rows = this.sql
+      .exec('SELECT grant_id, client_id FROM oauth_grants WHERE grant_id = ?', targetGrantId)
+      .toArray();
+    if (rows.length === 0 || !rows[0]) {
+      return storeJson({ grantId: null, clientId: null });
+    }
+    return storeJson({
+      grantId: String(rows[0].grant_id),
+      clientId: String(rows[0].client_id),
+    });
+  }
+
   private handleRevokeGrant(raw: unknown): Response {
     const { grantId, refreshTokenHash, now } = raw as {
       grantId?: string;
       refreshTokenHash?: string;
       now: number;
     };
-    let targetGrantId = grantId ?? null;
-    if (!targetGrantId && refreshTokenHash) {
-      const rows = this.sql
-        .exec('SELECT grant_id FROM oauth_refresh_tokens WHERE token_hash = ?', refreshTokenHash)
-        .toArray();
-      if (rows[0]?.grant_id) {
-        targetGrantId = String(rows[0].grant_id);
-      }
-    }
+    const targetGrantId = this.resolveTargetGrantId(grantId, refreshTokenHash);
     if (targetGrantId) {
       this.sql.exec(
         'UPDATE oauth_grants SET revoked_at = COALESCE(revoked_at, ?) WHERE grant_id = ?',
@@ -349,17 +454,14 @@ export class McpOAuthStore implements DurableObject {
   }
 }
 
-export async function callOAuthStore<T>(
+export async function callOAuthStoreWithStatus<T>(
   env: Env,
   path: string,
   method: 'GET' | 'POST',
   body?: unknown,
-): Promise<T> {
-  if (!env.MCP_OAUTH_STORE) {
-    throw new Error('MCP_OAUTH_STORE binding is not configured');
-  }
-  const id = env.MCP_OAUTH_STORE.idFromName('global');
-  const stub = env.MCP_OAUTH_STORE.get(id);
+): Promise<{ status: number; ok: boolean; data: T }> {
+  if (!env.MCP_OAUTH_STORE) throw new Error('MCP_OAUTH_STORE binding is not configured');
+  const stub = env.MCP_OAUTH_STORE.get(env.MCP_OAUTH_STORE.idFromName('global'));
   const init: RequestInit =
     body !== undefined
       ? {
@@ -372,8 +474,18 @@ export async function callOAuthStore<T>(
     `https://mcp-oauth-store.internal${path}`,
     init as never,
   )) as unknown as Response;
-  if (!res.ok) {
-    throw new Error(`McpOAuthStore ${method} ${path} failed with ${res.status}`);
+  return { status: res.status, ok: res.ok, data: (await res.json()) as T };
+}
+
+export async function callOAuthStore<T>(
+  env: Env,
+  path: string,
+  method: 'GET' | 'POST',
+  body?: unknown,
+): Promise<T> {
+  const result = await callOAuthStoreWithStatus<T>(env, path, method, body);
+  if (!result.ok) {
+    throw new Error(`McpOAuthStore ${method} ${path} failed with ${result.status}`);
   }
-  return (await res.json()) as T;
+  return result.data;
 }

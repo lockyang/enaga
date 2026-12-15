@@ -2,7 +2,7 @@ import { readTrimmed } from '../authHandlers';
 import { computePkceChallenge, decryptJson, encryptJson, generateRandomBase64Url } from '../crypto';
 import { sha256Hex } from '../pushAuth';
 import type { AuthSessionPayload, Env } from '../types';
-import { authenticateTokenClient } from './oauthClient';
+import { authenticateTokenClient, resolveOAuthClient } from './oauthClient';
 import { mcpJson, oauthErrorJson } from './oauthMetadata';
 import { callOAuthStore } from './oauthStore';
 import {
@@ -116,6 +116,7 @@ async function handleAuthorizationCodeGrant(
     refreshTokenHash,
     refreshExpiresAt: now + MCP_REFRESH_TTL_SEC * 1000,
     codeHash,
+    now,
   });
 
   const accessToken = await mintAccessToken({
@@ -248,33 +249,86 @@ export async function handleTokenRequest(
   return oauthErrorJson('unsupported_grant_type', 'Unsupported grant_type');
 }
 
-export async function handleRevokeRequest(request: Request, env: Env): Promise<Response> {
-  const cookieKey = readTrimmed(env.COOKIE_ENCRYPTION_KEY);
-  if (!env.MCP_OAUTH_STORE) {
-    return mcpJson({ ok: true }, 200);
-  }
-
-  const form = new URLSearchParams(await request.text());
-  const token = form.get('token')?.trim() ?? '';
-  if (!token) {
-    return oauthErrorJson('invalid_request', 'Missing token');
-  }
-
-  const now = Date.now();
+async function resolveRevokeTarget(
+  token: string,
+  cookieKey: string,
+): Promise<{ grantId?: string; refreshTokenHash?: string } | null> {
   if (token.startsWith(MCP_ACCESS_TOKEN_PREFIX) && cookieKey) {
     const decrypted = await decryptJson<McpAccessTokenPayload>(
       token.slice(MCP_ACCESS_TOKEN_PREFIX.length),
       cookieKey,
     );
     if (decrypted?.kind === 'mcp_access' && decrypted.grantId) {
-      await callOAuthStore(env, '/grants/revoke', 'POST', { grantId: decrypted.grantId, now });
+      return { grantId: decrypted.grantId };
     }
-  } else {
-    await callOAuthStore(env, '/grants/revoke', 'POST', {
-      refreshTokenHash: await sha256Hex(token),
-      now,
-    });
+    return null;
   }
+  return { refreshTokenHash: await sha256Hex(token) };
+}
+
+export async function handleRevokeRequest(
+  request: Request,
+  env: Env,
+  fetchImpl: typeof fetch = fetch,
+): Promise<Response> {
+  const cookieKey = readTrimmed(env.COOKIE_ENCRYPTION_KEY);
+  if (!env.MCP_OAUTH_STORE) {
+    return mcpJson({ ok: true }, 200);
+  }
+
+  const form = new URLSearchParams(await request.text());
+  const authHeader = request.headers.get('authorization')?.trim() ?? '';
+  const hasCredentials =
+    authHeader.toLowerCase().startsWith('basic ') ||
+    form.has('client_id') ||
+    form.has('client_secret');
+
+  let callerClient: McpRegisteredClient | null = null;
+  if (hasCredentials) {
+    const auth = await authenticateTokenClient(request, form, env, fetchImpl);
+    if ('error' in auth) {
+      return auth.error;
+    }
+    callerClient = auth.client;
+  }
+
+  const token = form.get('token')?.trim() ?? '';
+  if (!token) {
+    return oauthErrorJson('invalid_request', 'Missing token');
+  }
+
+  const lookupPayload = await resolveRevokeTarget(token, cookieKey);
+  if (!lookupPayload) {
+    return mcpJson({ ok: true }, 200);
+  }
+
+  const grant = await callOAuthStore<{ grantId: string | null; clientId: string | null }>(
+    env,
+    '/grants/lookup',
+    'POST',
+    lookupPayload,
+  );
+  if (!grant.grantId || !grant.clientId) {
+    return mcpJson({ ok: true }, 200);
+  }
+
+  const registeredClient = await resolveOAuthClient(grant.clientId, env, fetchImpl);
+  if (!registeredClient || registeredClient.tokenEndpointAuthMethod !== 'none') {
+    if (!callerClient || callerClient.clientId !== grant.clientId) {
+      return oauthErrorJson(
+        'invalid_client',
+        'Client authentication required to revoke token',
+        401,
+      );
+    }
+  } else if (callerClient && callerClient.clientId !== grant.clientId) {
+    return mcpJson({ ok: true }, 200);
+  }
+
+  await callOAuthStore(env, '/grants/revoke', 'POST', {
+    grantId: grant.grantId,
+    now: Date.now(),
+  });
   return mcpJson({ ok: true }, 200);
 }
 

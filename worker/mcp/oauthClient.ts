@@ -1,8 +1,9 @@
 import { generateRandomBase64Url } from '../crypto';
 import { sha256Hex } from '../pushAuth';
 import type { Env } from '../types';
+import { parseSafePublicHttpsUrl } from '../urlSafety';
 import { mcpJson, oauthErrorJson } from './oauthMetadata';
-import { callOAuthStore } from './oauthStore';
+import { callOAuthStore, callOAuthStoreWithStatus } from './oauthStore';
 import {
   constantTimeEqual,
   MCP_CLIENT_ID_PREFIX,
@@ -18,6 +19,9 @@ const ALLOWED_AUTH_METHODS = new Set<TokenEndpointAuthMethod>([
 const DISALLOWED_SCHEMES = new Set(['javascript:', 'data:', 'vbscript:', 'file:']);
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
 const CIMD_TIMEOUT_MS = 5000;
+const MAX_CIMD_BYTES = 32_768;
+const MAX_DCR_BODY_BYTES = 16_384;
+const MAX_REDIRECT_URIS = 10;
 
 export function isAllowedRedirectUri(rawUri: string): boolean {
   if (!rawUri || rawUri.length > 2048 || rawUri.includes('#')) {
@@ -41,25 +45,7 @@ export function isAllowedRedirectUri(rawUri: string): boolean {
 }
 
 function isSafeRemoteMetadataUrl(rawClientId: string): URL | null {
-  try {
-    const url = new URL(rawClientId);
-    if (url.protocol !== 'https:' || url.pathname === '/' || url.hash) {
-      return null;
-    }
-    const host = url.hostname.toLowerCase();
-    if (
-      LOOPBACK_HOSTS.has(host) ||
-      host.endsWith('.local') ||
-      host.endsWith('.internal') ||
-      /^\d+\.\d+\.\d+\.\d+$/.test(host) ||
-      host.includes(':')
-    ) {
-      return null;
-    }
-    return url;
-  } catch {
-    return null;
-  }
+  return parseSafePublicHttpsUrl(rawClientId, { requirePath: true, rejectHash: true });
 }
 
 function normalizeClientStrings(value: unknown, fallback: string[]): string[] | null {
@@ -77,7 +63,19 @@ export async function handleClientRegistration(request: Request, env: Env): Prom
   if (!env.MCP_OAUTH_STORE) {
     return oauthErrorJson('server_error', 'OAuth store is not configured', 503);
   }
-  const raw = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  const bodyText = await request.text().catch(() => null);
+  if (bodyText === null) {
+    return oauthErrorJson('invalid_client_metadata', 'Expected JSON object body');
+  }
+  if (bodyText.length > MAX_DCR_BODY_BYTES) {
+    return oauthErrorJson('invalid_client_metadata', 'Request body too large');
+  }
+  let raw: Record<string, unknown> | null = null;
+  try {
+    raw = JSON.parse(bodyText) as Record<string, unknown>;
+  } catch {
+    raw = null;
+  }
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return oauthErrorJson('invalid_client_metadata', 'Expected JSON object body');
   }
@@ -88,6 +86,9 @@ export async function handleClientRegistration(request: Request, env: Env): Prom
       'invalid_redirect_uri',
       'redirect_uris must be a non-empty array of valid redirect URIs',
     );
+  }
+  if (redirectUris.length > MAX_REDIRECT_URIS) {
+    return oauthErrorJson('invalid_redirect_uri', 'Too many redirect_uris');
   }
 
   const rawAuthMethod =
@@ -127,7 +128,22 @@ export async function handleClientRegistration(request: Request, env: Env): Prom
     responseTypes,
     createdAt,
   };
-  await callOAuthStore(env, '/clients', 'POST', client);
+  const clientIp = request.headers.get('cf-connecting-ip')?.trim() || 'unknown';
+  const stored = await callOAuthStoreWithStatus<{
+    ok: boolean;
+    error?: string;
+    client?: McpRegisteredClient;
+  }>(env, '/clients', 'POST', { ...client, clientIp });
+  if (!stored.ok || !stored.data.ok) {
+    if (stored.data?.error === 'rate_limited' || stored.data?.error === 'client_limit_reached') {
+      return oauthErrorJson(
+        'temporarily_unavailable',
+        'Client registration limit reached, please retry later',
+        429,
+      );
+    }
+    return oauthErrorJson('server_error', 'Failed to register client', 500);
+  }
 
   return mcpJson(
     {
@@ -154,13 +170,42 @@ async function fetchCimdClient(
     const res = await fetchImpl(clientUrl.toString(), {
       method: 'GET',
       headers: { accept: 'application/json' },
+      redirect: 'error',
       signal: controller.signal,
     });
     if (!res.ok) return null;
-    const doc = (await res.json().catch(() => null)) as Record<string, unknown> | null;
-    if (!doc || doc.client_id !== clientUrl.toString()) return null;
+    const contentLengthHeader = res.headers.get('content-length');
+    if (contentLengthHeader !== null) {
+      const contentLength = Number(contentLengthHeader);
+      if (Number.isFinite(contentLength) && contentLength > MAX_CIMD_BYTES) {
+        return null;
+      }
+    }
+    const text = await res.text();
+    if (text.length > MAX_CIMD_BYTES) {
+      return null;
+    }
+    let doc: Record<string, unknown> | null = null;
+    try {
+      doc = JSON.parse(text) as Record<string, unknown>;
+    } catch {
+      return null;
+    }
+    if (
+      !doc ||
+      typeof doc !== 'object' ||
+      Array.isArray(doc) ||
+      doc.client_id !== clientUrl.toString()
+    ) {
+      return null;
+    }
     const redirectUris = normalizeClientStrings(doc.redirect_uris, []);
-    if (!redirectUris || redirectUris.length === 0 || !redirectUris.every(isAllowedRedirectUri)) {
+    if (
+      !redirectUris ||
+      redirectUris.length === 0 ||
+      redirectUris.length > MAX_REDIRECT_URIS ||
+      !redirectUris.every(isAllowedRedirectUri)
+    ) {
       return null;
     }
     return {
