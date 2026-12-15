@@ -94,7 +94,9 @@ export class GoogleDriveClient implements DriveClient {
     options: GoogleDriveClientOptions = {},
   ) {
     this.getAccessToken = getAccessToken;
-    this.fetchImpl = fetchImpl ?? ((input, init) => globalThis.fetch(input, init));
+    this.fetchImpl = fetchImpl
+      ? (input, init) => fetchImpl(input, init)
+      : (input, init) => globalThis.fetch(input, init);
     this.apiBaseUrl = (options.apiBaseUrl ?? 'https://www.googleapis.com/drive/v3').replace(
       /\/+$/,
       '',

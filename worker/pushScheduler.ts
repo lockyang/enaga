@@ -89,13 +89,17 @@ function mergeConfig(cur: PushChannelConfig, p: Partial<PushChannelConfig>): Pus
 export class UserPushScheduler implements DurableObject {
   private initialized = false;
   private readonly sql: SqlStorage;
+  private readonly fetchImpl: typeof fetch;
 
   constructor(
     private readonly state: DurableObjectState,
     private readonly env: Env,
-    private readonly fetchImpl: typeof fetch = fetch,
+    fetchImpl?: typeof fetch,
   ) {
     this.sql = state.storage.sql;
+    this.fetchImpl = fetchImpl
+      ? (input, init) => fetchImpl(input, init)
+      : (input, init) => globalThis.fetch(input, init);
   }
 
   private ensureSchema(): void {

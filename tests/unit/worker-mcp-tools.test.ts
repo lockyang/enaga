@@ -5,7 +5,7 @@ import type { DriveActiveSnapshot } from '../../src/core/types';
 import { InMemoryDriveClient } from '../../src/sync/driveClient';
 import { encryptJson } from '../../worker/crypto';
 import { McpOAuthStore } from '../../worker/index';
-import { createEmptySnapshot } from '../../worker/mcp/driveBridge';
+import { createEmptySnapshot, createUserDriveClient } from '../../worker/mcp/driveBridge';
 import { handleMcpRequest } from '../../worker/mcp/handler';
 import { MCP_ACCESS_TOKEN_PREFIX, type McpAccessTokenPayload } from '../../worker/mcp/oauthTypes';
 import type { Env } from '../../worker/types';
@@ -347,5 +347,53 @@ describe('worker MCP tools and Streamable HTTP transport', () => {
     expect(merged.snapshot.tasks.some((t) => t.id === completed.nextTask!.id)).toBe(true);
     expect(merged.snapshot.lists.some((l) => l.name === 'Work')).toBe(true);
     expect(merged.snapshot.habitLogs).toHaveLength(1);
+  });
+
+  it('invokes injected native-style fetch without binding `this` to DriveClient', async () => {
+    const strictFetch = function (
+      this: unknown,
+      input: RequestInfo | URL,
+      init?: RequestInit,
+    ): Promise<Response> {
+      if (this !== undefined && this !== globalThis) {
+        throw new TypeError('Illegal invocation');
+      }
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url === 'https://oauth2.googleapis.com/token') {
+        expect(init?.method).toBe('POST');
+        return Promise.resolve(
+          new Response(JSON.stringify({ access_token: 'gtok-1', expires_in: 3600 }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          }),
+        );
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify({ files: [{ id: 'folder-1', name: 'Enaga' }] }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+      );
+    } as typeof fetch;
+
+    const env: Env = {
+      ASSETS: {
+        fetch: vi.fn(async () => new Response('ok')),
+        connect: vi.fn() as unknown as Fetcher['connect'],
+      },
+      GOOGLE_CLIENT_ID: 'cid',
+      GOOGLE_CLIENT_SECRET: 'csec',
+    };
+    const auth = {
+      grantId: 'grant-strict-fetch',
+      clientId: 'client-1',
+      user: { email: 'alice@example.com' },
+      refreshToken: '1//rt',
+      scopes: ['tasks:read'] as const,
+      resource: 'https://enaga.example.com/mcp',
+    };
+
+    const client = createUserDriveClient(auth as never, env, strictFetch);
+    await expect(client.ensureAppFolder()).resolves.toBe('folder-1');
   });
 });

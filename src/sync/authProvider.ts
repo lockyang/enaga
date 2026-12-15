@@ -65,7 +65,10 @@ export class WorkerAuthProvider implements AuthProvider {
   private readonly navigate: (url: string) => void;
 
   constructor(options: WorkerAuthProviderOptions = {}) {
-    this.fetchImpl = options.fetchImpl ?? ((input, init) => globalThis.fetch(input, init));
+    const baseFetch = options.fetchImpl;
+    this.fetchImpl = baseFetch
+      ? (input, init) => baseFetch(input, init)
+      : (input, init) => globalThis.fetch(input, init);
     this.nowFn = options.nowFn ?? (() => Date.now());
     this.baseUrl = (options.baseUrl ?? '').replace(/\/+$/, '');
     this.navigate = options.navigate ?? defaultNavigate;
