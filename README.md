@@ -143,7 +143,7 @@ pnpm dev
 ```bash
 pnpm format:check   # Check formatting (oxfmt)
 pnpm lint           # Lint with zero warnings (oxlint)
-pnpm check:size     # Enforce file/function size limits
+pnpm check:size     # Enforce stylesheet line-count limits (JS/TS checked by oxlint)
 pnpm typecheck      # Type-check with TypeScript 7 (tsc)
 pnpm test:unit      # Run Vitest unit suite
 pnpm test:e2e       # Run Playwright E2E suite

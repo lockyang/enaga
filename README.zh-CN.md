@@ -143,7 +143,7 @@ pnpm dev
 ```bash
 pnpm format:check   # 检查代码格式 (oxfmt)
 pnpm lint           # 静态检查，零警告要求 (oxlint)
-pnpm check:size     # 检查单文件/单函数行数上限
+pnpm check:size     # 检查样式表文件行数上限（JS/TS 由 oxlint 检查）
 pnpm typecheck      # TypeScript 7 (tsc) 类型检查
 pnpm test:unit      # 运行 Vitest 单元测试
 pnpm test:e2e       # 运行 Playwright 端到端测试
