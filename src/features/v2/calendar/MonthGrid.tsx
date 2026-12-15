@@ -1,4 +1,5 @@
 import { useDroppable } from '@dnd-kit/core';
+import { getLunarCalendarCellLabel } from '../../../core/lunar';
 import type { TaskEntity } from '../../../core/types';
 import { ScrollShadowContainer } from '../../../ui/primitives/ScrollShadowContainer';
 import { CalendarTaskChip } from './CalendarTaskChip';
@@ -16,6 +17,7 @@ interface MonthGridProps {
   anchorIso: string;
   todayIso: string;
   weekStart: 0 | 1;
+  showLunar?: boolean | undefined;
   isMobile?: boolean | undefined;
   partitioned: PartitionedCalendarTasks;
   selectedTaskId: string | null;
@@ -29,10 +31,29 @@ interface MonthDayCellProps {
   currentMonth: number;
   todayIso: string;
   isWeekend: boolean;
+  showLunar: boolean;
   tasks: readonly TaskEntity[];
   selectedTaskId: string | null;
   onSelectTask: (taskId: string) => void;
   onOpenDay: (dateIso: string) => void;
+}
+
+function LunarCellBadge({ dateIso }: { dateIso: string }) {
+  const lunarLabel = getLunarCalendarCellLabel(dateIso);
+  if (!lunarLabel) return null;
+  const isAccented = lunarLabel.kind === 'festival' || lunarLabel.kind === 'term';
+
+  return (
+    <span
+      data-testid={`calendar-lunar-${dateIso}`}
+      title={lunarLabel.fullLunarText}
+      className={`truncate text-[10px] ${
+        isAccented ? 'font-medium text-[var(--accent-cobalt)]' : 'text-[var(--text-muted)]'
+      }`}
+    >
+      {lunarLabel.text}
+    </span>
+  );
 }
 
 function getMonthCellBgClass(isOver: boolean, isCurrentMonth: boolean, isWeekend: boolean): string {
@@ -49,6 +70,7 @@ function MonthDayCell({
   currentMonth,
   todayIso,
   isWeekend,
+  showLunar,
   tasks,
   selectedTaskId,
   onSelectTask,
@@ -76,24 +98,28 @@ function MonthDayCell({
       } ${cellBgClass}`}
     >
       <div className="flex items-center justify-between gap-1">
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onOpenDay(dateIso);
-          }}
-          className={`tabular-readout inline-flex h-6 min-w-6 items-center justify-center rounded-[var(--radius-pill)] px-1.5 text-[11px] font-medium transition-colors ${
-            isToday
-              ? 'bg-[var(--accent-cobalt)] text-[var(--accent-on-primary)]'
-              : isCurrentMonth
-                ? isWeekend
-                  ? 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
-                  : 'text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
-                : 'text-[var(--text-muted)]'
-          }`}
-        >
-          {formatMonthDayLabel(dateIso, false)}
-        </button>
+        <div className="flex min-w-0 items-center gap-1">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenDay(dateIso);
+            }}
+            className={`tabular-readout inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-[var(--radius-pill)] px-1.5 text-[11px] font-medium transition-colors ${
+              isToday
+                ? 'bg-[var(--accent-cobalt)] text-[var(--accent-on-primary)]'
+                : isCurrentMonth
+                  ? isWeekend
+                    ? 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
+                    : 'text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
+                  : 'text-[var(--text-muted)]'
+            }`}
+          >
+            {formatMonthDayLabel(dateIso, false)}
+          </button>
+
+          {showLunar && <LunarCellBadge dateIso={dateIso} />}
+        </div>
 
         {tasks.length > 0 && (
           <span className="tabular-readout shrink-0 text-[10px] text-[var(--text-muted)]">
@@ -135,6 +161,7 @@ export function MonthGrid({
   anchorIso,
   todayIso,
   weekStart,
+  showLunar = true,
   isMobile = false,
   partitioned,
   selectedTaskId,
@@ -147,6 +174,7 @@ export function MonthGrid({
         anchorIso={anchorIso}
         todayIso={todayIso}
         weekStart={weekStart}
+        showLunar={showLunar}
         partitioned={partitioned}
         selectedTaskId={selectedTaskId}
         onSelectTask={onSelectTask}
@@ -198,6 +226,7 @@ export function MonthGrid({
                   currentMonth={month}
                   todayIso={todayIso}
                   isWeekend={isWeekendColumn(colIdx, weekStart)}
+                  showLunar={showLunar}
                   tasks={combined}
                   selectedTaskId={selectedTaskId}
                   onSelectTask={onSelectTask}

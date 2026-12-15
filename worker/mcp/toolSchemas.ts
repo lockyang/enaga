@@ -5,8 +5,12 @@ const REPEAT_RULE_SCHEMA = {
   properties: {
     freq: { type: 'string', enum: ['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'] },
     interval: { type: 'integer', minimum: 1 },
+    calendar: { type: 'string', enum: ['SOLAR', 'LUNAR'] },
     byWeekday: { type: 'array', items: { type: 'integer', minimum: 0, maximum: 6 } },
     byMonthDay: { type: 'integer', minimum: -1, maximum: 31 },
+    lunarMonth: { type: 'integer', minimum: 1, maximum: 12 },
+    lunarDay: { type: 'integer', minimum: -1, maximum: 30 },
+    lunarIsLeapMonth: { type: 'boolean' },
     anchor: { type: 'string', enum: ['SCHEDULE', 'COMPLETION'] },
     endDate: { type: ['string', 'null'] },
     maxCount: { type: ['integer', 'null'], minimum: 1 },

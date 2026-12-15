@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { m } from 'motion/react';
 import { useId, useMemo, useState } from 'react';
+import { getLunarCalendarCellLabel } from '../../core/lunar';
 import { getTodayIso } from '../../features/tasks/taskDateUtils';
 import { cn } from '../../lib/utils';
 import { EASE_ENTER, SPRING_TACTILE } from '../../ui/motion/presets';
@@ -11,6 +12,7 @@ export interface CalendarMiniProps {
   onSelect: (iso: string) => void;
   minDate?: string | undefined;
   todayIso?: string | undefined;
+  showLunar?: boolean | undefined;
   className?: string | undefined;
 }
 
@@ -25,6 +27,7 @@ interface CalendarDayButtonProps {
   isSelected: boolean;
   isToday: boolean;
   isDisabled: boolean;
+  showLunar: boolean;
   selectedLayoutId: string;
   onSelect: (iso: string) => void;
 }
@@ -88,9 +91,13 @@ function CalendarDayButton({
   isSelected,
   isToday,
   isDisabled,
+  showLunar,
   selectedLayoutId,
   onSelect,
 }: CalendarDayButtonProps) {
+  const lunarLabel = showLunar ? getLunarCalendarCellLabel(cell.iso) : null;
+  const isLunarAccented = lunarLabel?.kind === 'festival' || lunarLabel?.kind === 'term';
+
   return (
     <button
       type="button"
@@ -100,7 +107,8 @@ function CalendarDayButton({
       aria-pressed={isSelected}
       aria-current={isToday ? 'date' : undefined}
       className={cn(
-        'tabular-readout relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] text-[12px] transition-[background-color,color,border-color,transform] duration-[var(--dur-instant)] ease-[var(--ease-spring)] hover:scale-[1.06] focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] focus-visible:outline-none active:scale-[0.90]',
+        'tabular-readout relative flex w-8 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] text-[12px] transition-[background-color,color,border-color,transform] duration-[var(--dur-instant)] ease-[var(--ease-spring)] hover:scale-[1.06] focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] focus-visible:outline-none active:scale-[0.90]',
+        showLunar ? 'h-9 flex-col gap-0.5 py-0.5' : 'h-8',
         isSelected && 'font-semibold text-[var(--accent-on-primary)]',
         !isSelected &&
           isToday &&
@@ -124,12 +132,29 @@ function CalendarDayButton({
           className="pointer-events-none absolute inset-0 rounded-[var(--radius-sm)] bg-[var(--accent-cobalt)]"
         />
       ) : null}
-      <span className="relative z-10">{cell.dayNum}</span>
+      <span className={cn('relative z-10', showLunar && 'text-[11px] leading-none')}>
+        {cell.dayNum}
+      </span>
+      {lunarLabel ? (
+        <span
+          className={cn(
+            'relative z-10 max-w-full truncate px-0.5 text-[9px] leading-none',
+            isSelected
+              ? 'text-[var(--accent-on-primary)]/90'
+              : isLunarAccented
+                ? 'font-medium text-[var(--accent-cobalt)]'
+                : 'text-[var(--text-muted)]',
+          )}
+        >
+          {lunarLabel.text}
+        </span>
+      ) : null}
       {isToday ? (
         <span
           aria-hidden="true"
           className={cn(
-            'relative z-10 absolute bottom-1 h-1 w-1 rounded-full',
+            'absolute z-10 h-1 w-1 rounded-full',
+            showLunar ? 'top-0.5 right-0.5' : 'bottom-1',
             isSelected ? 'bg-[var(--accent-on-primary)]' : 'bg-[var(--accent-ice)]',
           )}
         />
@@ -184,6 +209,7 @@ export function CalendarMini({
   onSelect,
   minDate,
   todayIso,
+  showLunar = false,
   className,
 }: CalendarMiniProps) {
   const calId = useId();
@@ -258,6 +284,7 @@ export function CalendarMini({
             isSelected={value === cell.iso}
             isToday={cell.iso === resolvedToday}
             isDisabled={Boolean(minDate && cell.iso < minDate)}
+            showLunar={showLunar}
             selectedLayoutId={selectedLayoutId}
             onSelect={onSelect}
           />

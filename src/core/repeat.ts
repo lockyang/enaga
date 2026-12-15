@@ -1,4 +1,11 @@
 import { buildFieldClock, createFieldStamp } from './clock';
+import {
+  getLunarLeapMonth,
+  getLunarMonthDays,
+  lunarToSolar,
+  resolveLunarDateInYear,
+  solarToLunar,
+} from './lunar';
 import type {
   DeviceId,
   FieldClock,
@@ -166,6 +173,93 @@ function computeNextYearlyDate(
   return formatYmd(targetYear, targetMonth, targetDay);
 }
 
+function stepLunarMonths(
+  startYear: number,
+  startMonth: number,
+  startIsLeap: boolean,
+  steps: number,
+): { year: number; month: number; isLeapMonth: boolean } {
+  let year = startYear;
+  let month = startMonth;
+  let isLeapMonth = startIsLeap;
+
+  for (let i = 0; i < steps; i += 1) {
+    if (!isLeapMonth && getLunarLeapMonth(year) === month) {
+      isLeapMonth = true;
+    } else if (month < 12) {
+      month += 1;
+      isLeapMonth = false;
+    } else {
+      year += 1;
+      month = 1;
+      isLeapMonth = false;
+    }
+  }
+
+  return { year, month, isLeapMonth };
+}
+
+function computeNextLunarMonthlyDate(
+  baseDate: string,
+  interval: number,
+  repeatRule: RepeatRule,
+): string | null {
+  const baseLunar = solarToLunar(baseDate);
+  if (!baseLunar) {
+    return null;
+  }
+  const targetDay = repeatRule.lunarDay ?? repeatRule.byMonthDay ?? baseLunar.day;
+  const target = stepLunarMonths(baseLunar.year, baseLunar.month, baseLunar.isLeapMonth, interval);
+  const monthDays = getLunarMonthDays(target.year, target.month, target.isLeapMonth);
+  if (monthDays === 0) {
+    return null;
+  }
+  const clampedDay =
+    targetDay === -1 ? monthDays : Math.min(Math.max(1, Math.floor(targetDay)), monthDays);
+  return lunarToSolar({
+    year: target.year,
+    month: target.month,
+    day: clampedDay,
+    isLeapMonth: target.isLeapMonth,
+  });
+}
+
+function computeNextLunarYearlyDate(
+  baseDate: string,
+  interval: number,
+  repeatRule: RepeatRule,
+): string | null {
+  const baseLunar = solarToLunar(baseDate);
+  if (!baseLunar) {
+    return null;
+  }
+  const targetMonth = repeatRule.lunarMonth ?? baseLunar.month;
+  const targetDay = repeatRule.lunarDay ?? baseLunar.day;
+  const targetIsLeap =
+    repeatRule.lunarIsLeapMonth ??
+    (repeatRule.lunarMonth === undefined ? baseLunar.isLeapMonth : false);
+
+  let targetLunarYear = baseLunar.year + interval;
+  let resolved = resolveLunarDateInYear({
+    lunarYear: targetLunarYear,
+    lunarMonth: targetMonth,
+    lunarDay: targetDay,
+    isLeapMonth: targetIsLeap,
+  });
+
+  if (resolved !== null && resolved <= baseDate) {
+    targetLunarYear += 1;
+    resolved = resolveLunarDateInYear({
+      lunarYear: targetLunarYear,
+      lunarMonth: targetMonth,
+      lunarDay: targetDay,
+      isLeapMonth: targetIsLeap,
+    });
+  }
+
+  return resolved;
+}
+
 function formatTimestampInTimeZone(ms: number, timeZone: string): string {
   const safeZone = timeZone.trim() || 'UTC';
   try {
@@ -209,7 +303,7 @@ export function computeNextDueDate(params: {
   const baseDate = repeatRule.anchor === 'COMPLETION' ? (completedDate ?? dueDate) : dueDate;
   parseYmd(baseDate);
 
-  let nextDate: string;
+  let nextDate: string | null;
   switch (repeatRule.freq) {
     case 'DAILY':
       nextDate = addDaysYmd(baseDate, interval);
@@ -218,16 +312,21 @@ export function computeNextDueDate(params: {
       nextDate = computeNextWeeklyDate(baseDate, interval, repeatRule.byWeekday);
       break;
     case 'MONTHLY':
-      nextDate = computeNextMonthlyDate(
-        baseDate,
-        interval,
-        repeatRule.byMonthDay,
-        anchorDayOfMonth,
-      );
+      nextDate =
+        repeatRule.calendar === 'LUNAR'
+          ? computeNextLunarMonthlyDate(baseDate, interval, repeatRule)
+          : computeNextMonthlyDate(baseDate, interval, repeatRule.byMonthDay, anchorDayOfMonth);
       break;
     case 'YEARLY':
-      nextDate = computeNextYearlyDate(baseDate, interval, repeatRule.byMonthDay, anchorDayOfMonth);
+      nextDate =
+        repeatRule.calendar === 'LUNAR'
+          ? computeNextLunarYearlyDate(baseDate, interval, repeatRule)
+          : computeNextYearlyDate(baseDate, interval, repeatRule.byMonthDay, anchorDayOfMonth);
       break;
+  }
+
+  if (nextDate === null) {
+    return null;
   }
 
   if (repeatRule.endDate != null && nextDate > repeatRule.endDate) {

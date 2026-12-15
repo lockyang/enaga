@@ -291,6 +291,7 @@ export function AppearanceSettingsPanel() {
   const weekStart = settings?.weekStart ?? 1;
   const showOverdueInToday = settings?.showOverdueInToday ?? true;
   const enableSwipeGestures = settings?.enableSwipeGestures ?? true;
+  const showLunarCalendar = settings?.showLunarCalendar ?? true;
   const enableClipboardDetection = settings?.enableClipboardDetection ?? true;
   const pmThresholdHour = settings?.pmThresholdHour ?? DEFAULT_PM_THRESHOLD_HOUR;
 
@@ -328,6 +329,13 @@ export function AppearanceSettingsPanel() {
           description="左滑任务行快速改期或移入垃圾桶（保留 24px 边缘防误触）"
           checked={enableSwipeGestures}
           onToggle={() => updateSetting({ enableSwipeGestures: !enableSwipeGestures })}
+        />
+        <SettingToggleRow
+          testId="settings-show-lunar"
+          title="显示农历与传统节日"
+          description="在日历视图与日期选择器中显示农历日期、节气及传统节日"
+          checked={showLunarCalendar}
+          onToggle={() => updateSetting({ showLunarCalendar: !showLunarCalendar })}
         />
       </section>
 

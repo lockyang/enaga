@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
+import { getLunarCalendarCellLabel } from '../../../core/lunar';
 import {
   HOUR_HEIGHT_PX,
   TimelineAllDayCell,
@@ -16,6 +17,7 @@ interface WeekTimelineProps {
   todayIso: string;
   nowMinutes: number;
   weekStart: 0 | 1;
+  showLunar?: boolean | undefined;
   partitioned: PartitionedCalendarTasks;
   selectedTaskId: string | null;
   onSelectTask: (taskId: string) => void;
@@ -31,6 +33,7 @@ interface WeekTimelineProps {
 interface WeekStickyHeaderProps {
   days: readonly string[];
   todayIso: string;
+  showLunar: boolean;
   partitioned: PartitionedCalendarTasks;
   selectedTaskId: string | null;
   onSelectTask: (taskId: string) => void;
@@ -40,6 +43,7 @@ interface WeekStickyHeaderProps {
 function WeekStickyHeader({
   days,
   todayIso,
+  showLunar,
   partitioned,
   selectedTaskId,
   onSelectTask,
@@ -53,6 +57,9 @@ function WeekStickyHeader({
           {days.map((dateIso) => {
             const { weekdayLabel, dayNumber } = formatDayColumnHeader(dateIso);
             const isToday = dateIso === todayIso;
+            const lunarLabel = showLunar ? getLunarCalendarCellLabel(dateIso) : null;
+            const isAccented =
+              lunarLabel !== null && (lunarLabel.kind === 'festival' || lunarLabel.kind === 'term');
             return (
               <button
                 key={dateIso}
@@ -73,6 +80,19 @@ function WeekStickyHeader({
                 >
                   {dayNumber}
                 </span>
+                {lunarLabel && (
+                  <span
+                    data-testid={`calendar-lunar-${dateIso}`}
+                    title={lunarLabel.fullLunarText}
+                    className={`max-w-full truncate px-1 text-[10px] leading-tight ${
+                      isAccented
+                        ? 'font-medium text-[var(--accent-cobalt)]'
+                        : 'text-[var(--text-muted)]'
+                    }`}
+                  >
+                    {lunarLabel.text}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -104,6 +124,7 @@ export function WeekTimeline({
   todayIso,
   nowMinutes,
   weekStart,
+  showLunar = true,
   partitioned,
   selectedTaskId,
   onSelectTask,
@@ -148,6 +169,7 @@ export function WeekTimeline({
           <WeekStickyHeader
             days={days}
             todayIso={todayIso}
+            showLunar={showLunar}
             partitioned={partitioned}
             selectedTaskId={selectedTaskId}
             onSelectTask={onSelectTask}

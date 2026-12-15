@@ -1,6 +1,7 @@
 import { useDroppable } from '@dnd-kit/core';
 import { CalendarDays, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
+import { getLunarCalendarCellLabel } from '../../../core/lunar';
 import type { Priority, TaskEntity } from '../../../core/types';
 import { ScrollShadowContainer } from '../../../ui/primitives/ScrollShadowContainer';
 import { completeTaskWithRepeatAndUndo } from '../../tasks/taskActions';
@@ -25,10 +26,27 @@ export interface MobileMonthViewProps {
   anchorIso: string;
   todayIso: string;
   weekStart: 0 | 1;
+  showLunar?: boolean | undefined;
   partitioned: PartitionedCalendarTasks;
   selectedTaskId: string | null;
   onSelectTask: (taskId: string) => void;
   onOpenDay: (dateIso: string) => void;
+}
+
+function MobileLunarBadge({ dateIso }: { dateIso: string }) {
+  const lunarLabel = getLunarCalendarCellLabel(dateIso);
+  if (!lunarLabel) return null;
+  const isAccented = lunarLabel.kind === 'festival' || lunarLabel.kind === 'term';
+  return (
+    <span
+      data-testid={`calendar-lunar-${dateIso}`}
+      className={`max-w-full truncate text-[9px] leading-none ${
+        isAccented ? 'font-medium text-[var(--accent-cobalt)]' : 'text-[var(--text-muted)]'
+      }`}
+    >
+      {lunarLabel.text}
+    </span>
+  );
 }
 
 function MobileMonthDayCell({
@@ -38,6 +56,7 @@ function MobileMonthDayCell({
   todayIso,
   isSelected,
   isWeekend,
+  showLunar,
   tasks,
   onFocusDate,
 }: {
@@ -47,6 +66,7 @@ function MobileMonthDayCell({
   todayIso: string;
   isSelected: boolean;
   isWeekend: boolean;
+  showLunar: boolean;
   tasks: readonly TaskEntity[];
   onFocusDate: (dateIso: string) => void;
 }) {
@@ -87,15 +107,17 @@ function MobileMonthDayCell({
       data-testid={`calendar-day-${dateIso}`}
       aria-pressed={isSelected}
       onClick={() => onFocusDate(dateIso)}
-      className={`flex h-[50px] min-w-0 flex-col items-center justify-center gap-1 overflow-hidden border-b border-[var(--border-subtle)] px-0.5 transition-colors duration-[var(--dur-instant)] ${
-        colIdx === 6 ? 'border-r-0' : 'border-r'
-      } ${cellBgClass}`}
+      className={`flex min-w-0 flex-col items-center justify-center overflow-hidden border-b border-[var(--border-subtle)] px-0.5 transition-colors duration-[var(--dur-instant)] ${
+        showLunar ? 'h-[56px] gap-0.5' : 'h-[50px] gap-1'
+      } ${colIdx === 6 ? 'border-r-0' : 'border-r'} ${cellBgClass}`}
     >
       <span
         className={`tabular-readout inline-flex h-6 min-w-6 items-center justify-center rounded-[var(--radius-pill)] px-1 text-[11px] ${dayPillClass}`}
       >
         {formatMonthDayLabel(dateIso, true)}
       </span>
+
+      {showLunar && <MobileLunarBadge dateIso={dateIso} />}
 
       <span aria-hidden="true" className="flex h-2 items-center justify-center gap-0.5">
         {dotTasks.map((task) => (
@@ -186,6 +208,7 @@ function MobileAgendaRow({
 function MobileMonthAgenda({
   activeDateIso,
   todayIso,
+  showLunar,
   tasks,
   selectedTaskId,
   onSelectTask,
@@ -193,6 +216,7 @@ function MobileMonthAgenda({
 }: {
   activeDateIso: string;
   todayIso: string;
+  showLunar: boolean;
   tasks: readonly TaskEntity[];
   selectedTaskId: string | null;
   onSelectTask: (taskId: string) => void;
@@ -201,6 +225,9 @@ function MobileMonthAgenda({
   const { month, day } = parseIsoParts(activeDateIso);
   const { weekdayLabel } = formatDayColumnHeader(activeDateIso);
   const isToday = activeDateIso === todayIso;
+  const lunarLabel = showLunar ? getLunarCalendarCellLabel(activeDateIso) : null;
+  const hasLunarTag =
+    lunarLabel !== null && (lunarLabel.kind === 'festival' || lunarLabel.kind === 'term');
 
   return (
     <section
@@ -209,10 +236,23 @@ function MobileMonthAgenda({
       className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[var(--bg-canvas)]"
     >
       <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-sidebar)] px-3.5 py-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="tabular-readout truncate text-[12px] font-semibold text-[var(--text-primary)]">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+          <span className="tabular-readout shrink-0 text-[12px] font-semibold text-[var(--text-primary)]">
             {month}月{day}日 {weekdayLabel}
           </span>
+          {lunarLabel && (
+            <span
+              data-testid="mobile-agenda-lunar"
+              className="truncate text-[11px] text-[var(--text-muted)]"
+            >
+              {lunarLabel.fullLunarText}
+            </span>
+          )}
+          {hasLunarTag && (
+            <span className="shrink-0 rounded-[var(--radius-xs)] bg-[var(--accent-subtle)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--accent-cobalt)]">
+              {lunarLabel.text}
+            </span>
+          )}
           {isToday && (
             <span className="shrink-0 rounded-[var(--radius-xs)] bg-[var(--accent-subtle)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--accent-cobalt)]">
               今天
@@ -265,6 +305,7 @@ export function MobileMonthView({
   anchorIso,
   todayIso,
   weekStart,
+  showLunar = true,
   partitioned,
   selectedTaskId,
   onSelectTask,
@@ -325,6 +366,7 @@ export function MobileMonthView({
               todayIso={todayIso}
               isSelected={activeDateIso === dateIso}
               isWeekend={isWeekendColumn(colIdx, weekStart)}
+              showLunar={showLunar}
               tasks={getTasksForDate(dateIso)}
               onFocusDate={(nextIso) => setPicked({ monthKey, dateIso: nextIso })}
             />
@@ -335,6 +377,7 @@ export function MobileMonthView({
       <MobileMonthAgenda
         activeDateIso={activeDateIso}
         todayIso={todayIso}
+        showLunar={showLunar}
         tasks={activeTasks}
         selectedTaskId={selectedTaskId}
         onSelectTask={onSelectTask}

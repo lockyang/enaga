@@ -1,3 +1,4 @@
+import { formatLunarDay, formatLunarMonth, formatLunarShort } from '../../core/lunar';
 import type { RepeatRule } from '../../core/types';
 
 export type DueTone = 'overdue' | 'today' | 'future' | 'none';
@@ -125,9 +126,31 @@ export function formatRepeatSummary(rule: RepeatRule | null): string {
     return (interval === 1 ? `每周${days}` : `每 ${interval} 周${days}`) + anchorTag;
   }
   if (rule.freq === 'MONTHLY') {
+    if (rule.calendar === 'LUNAR') {
+      const lunarDay = rule.lunarDay ?? rule.byMonthDay;
+      const dayText = lunarDay !== undefined ? formatLunarDay(lunarDay) : '';
+      const prefix = interval === 1 ? '每月' : `每 ${interval} 个月`;
+      return `${prefix}${dayText ? ` 农历${dayText}` : ' 农历'}${anchorTag}`;
+    }
     const dayText =
       rule.byMonthDay === -1 ? '月末' : rule.byMonthDay !== undefined ? `${rule.byMonthDay}日` : '';
     return (interval === 1 ? `每月${dayText}` : `每 ${interval} 个月${dayText}`) + anchorTag;
+  }
+  if (rule.calendar === 'LUNAR') {
+    const prefix = interval === 1 ? '每年' : `每 ${interval} 年`;
+    if (rule.lunarMonth !== undefined && rule.lunarDay !== undefined) {
+      const short = formatLunarShort({
+        month: rule.lunarMonth,
+        day: rule.lunarDay,
+        isLeapMonth: Boolean(rule.lunarIsLeapMonth),
+      });
+      return `${prefix}${short ? ` 农历${short}` : ' 农历'}${anchorTag}`;
+    }
+    if (rule.lunarMonth !== undefined) {
+      const monthText = formatLunarMonth(rule.lunarMonth, Boolean(rule.lunarIsLeapMonth));
+      return `${prefix}${monthText ? ` 农历${monthText}` : ' 农历'}${anchorTag}`;
+    }
+    return `${prefix} 农历${anchorTag}`;
   }
   return (interval === 1 ? '每年' : `每 ${interval} 年`) + anchorTag;
 }

@@ -48,6 +48,9 @@ export default defineConfig({
           if (normalized.includes('/node_modules/lucide-react/')) {
             return 'vendor-icons';
           }
+          if (normalized.includes('/node_modules/lunar-typescript/')) {
+            return 'vendor-lunar';
+          }
           return undefined;
         },
       },

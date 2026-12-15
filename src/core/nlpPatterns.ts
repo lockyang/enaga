@@ -1,14 +1,22 @@
+import { extractLunarCandidates } from './nlpLunarPatterns';
 import { extractTimeCandidates } from './nlpTimePatterns';
 import type { Priority, RepeatRule } from './types';
 
-export { extractTimeCandidates };
+export { extractLunarCandidates, extractTimeCandidates };
 
 export type NlpChipKind = 'date' | 'time' | 'priority' | 'tag' | 'list' | 'repeat' | 'meridiem';
+
+export interface NlpLunarMeta {
+  month: number;
+  day: number;
+  isLeapMonth: boolean;
+}
 
 export interface NlpDateMeta {
   kind: 'weekday' | 'relative' | 'explicit';
   weekday?: number;
   weekPrefix?: 'this' | 'next' | 'none';
+  lunar?: NlpLunarMeta;
 }
 
 export interface NlpTimeMeta {
@@ -453,6 +461,7 @@ export function extractAllCandidates(input: string, ref: Date): NlpCandidate[] {
     ...tags,
     ...lists,
     ...extractMeridiemDirectiveCandidates(input),
+    ...extractLunarCandidates(input, ref),
     ...extractRepeatCandidates(input),
     ...extractPriorityCandidates(input),
     ...extractRelativeDateCandidates(input, ref),

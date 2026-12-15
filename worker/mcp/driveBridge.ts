@@ -60,6 +60,7 @@ export function createDefaultSettings(now: number): UserSettingsEntity {
     quietHoursEnabled: false,
     quietHoursStart: '23:00',
     quietHoursEnd: '08:00',
+    showLunarCalendar: true,
   };
 }
 

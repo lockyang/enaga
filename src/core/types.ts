@@ -42,13 +42,23 @@ export interface SubtaskItem {
   fieldClock: FieldClock<SubtaskSyncField>;
 }
 
+export type RepeatCalendar = 'SOLAR' | 'LUNAR';
+
 export interface RepeatRule {
   freq: 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'YEARLY';
   interval: number;
+  /** Calendar system; defaults to 'SOLAR' when omitted */
+  calendar?: RepeatCalendar | undefined;
   /** 0 (Sunday) - 6 (Saturday) */
   byWeekday?: number[] | undefined;
   /** 1-31 or -1 for last day of month */
   byMonthDay?: number | undefined;
+  /** 1-12 for lunar yearly repeat rules */
+  lunarMonth?: number | undefined;
+  /** 1-30 or -1 for last day of lunar month */
+  lunarDay?: number | undefined;
+  /** Whether the anchored lunar month is a leap month */
+  lunarIsLeapMonth?: boolean | undefined;
   anchor: 'SCHEDULE' | 'COMPLETION';
   endDate?: string | null | undefined;
   maxCount?: number | null | undefined;
@@ -141,7 +151,8 @@ export type UserSettingsSyncField =
   | 'defaultReminderOffsets'
   | 'quietHoursEnabled'
   | 'quietHoursStart'
-  | 'quietHoursEnd';
+  | 'quietHoursEnd'
+  | 'showLunarCalendar';
 
 export interface UserSettingsEntity extends BaseEntity<UserSettingsSyncField> {
   id: 'singleton';
@@ -158,6 +169,7 @@ export interface UserSettingsEntity extends BaseEntity<UserSettingsSyncField> {
   quietHoursEnabled?: boolean | undefined;
   quietHoursStart?: string | undefined;
   quietHoursEnd?: string | undefined;
+  showLunarCalendar?: boolean | undefined;
 }
 
 export type PomodoroSessionSyncField =

@@ -94,6 +94,11 @@ export const NLP_SYNTAX_GROUPS: readonly NlpSyntaxGroup[] = [
       { token: '#标签名', hint: '绑定或新建标签', example: '买牛奶 #生活' },
       { token: '~清单名', hint: '归入指定清单', example: '准备PPT ~工作' },
       { token: '每天 / 每周五 / every week', hint: '设置重复规则', example: '每天 08:30 吃维生素' },
+      {
+        token: '每年农历八月十五 / 农历腊月廿九',
+        hint: '农历日期与重复',
+        example: '每年农历八月十五 家庭聚餐',
+      },
     ],
   },
 ];

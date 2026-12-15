@@ -6,9 +6,11 @@ import { CalendarMini } from '../../components/ui/calendar-mini';
 import { Input } from '../../components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '../../components/ui/popover';
 import { Separator } from '../../components/ui/separator';
+import { formatLunarShort, solarToLunar } from '../../core/lunar';
 import { DEFAULT_SETTINGS_ID } from '../../core/types';
 import { db } from '../../db/singleton';
 import { VernierScrubber } from '../../ui/primitives/VernierScrubber';
+import { LunarDatePicker } from './LunarDatePicker';
 import { addDaysIso, applyVernierOffset, formatRelativeDue } from './taskDateUtils';
 import { useTodayIso } from './useTodayIso';
 
@@ -81,6 +83,73 @@ function DueDatePresets({
   );
 }
 
+function DueCalendarSwitcher({
+  mode,
+  onChange,
+}: {
+  mode: 'SOLAR' | 'LUNAR';
+  onChange: (mode: 'SOLAR' | 'LUNAR') => void;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label="日历类型"
+      className="grid grid-cols-2 gap-1 rounded-[var(--radius-sm)] bg-[var(--bg-hover)] p-0.5"
+    >
+      <Button
+        variant="ghost"
+        size="sm"
+        data-testid="due-calendar-solar"
+        aria-pressed={mode === 'SOLAR'}
+        onClick={() => onChange('SOLAR')}
+        className={`h-6 px-2 text-[11px] ${
+          mode === 'SOLAR'
+            ? 'bg-[var(--bg-elevated)] font-semibold text-[var(--text-primary)] shadow-xs'
+            : 'text-[var(--text-secondary)]'
+        }`}
+      >
+        公历
+      </Button>
+      <Button
+        variant="ghost"
+        size="sm"
+        data-testid="due-calendar-lunar"
+        aria-pressed={mode === 'LUNAR'}
+        onClick={() => onChange('LUNAR')}
+        className={`h-6 px-2 text-[11px] ${
+          mode === 'LUNAR'
+            ? 'bg-[var(--bg-elevated)] font-semibold text-[var(--accent-cobalt)] shadow-xs'
+            : 'text-[var(--text-secondary)]'
+        }`}
+      >
+        农历
+      </Button>
+    </div>
+  );
+}
+
+function DueTimeRow({
+  dueTime,
+  onChangeTime,
+}: {
+  dueTime: string | null;
+  onChangeTime: (nextTime: string | null) => void;
+}) {
+  return (
+    <label className="flex items-center justify-between gap-2">
+      <span className="shrink-0 text-[11px] font-medium text-[var(--text-muted)]">时间</span>
+      <Input
+        type="time"
+        aria-label="截止时间"
+        data-testid="due-time-input"
+        value={dueTime ?? ''}
+        onChange={(e) => onChangeTime(e.target.value || null)}
+        className="tabular-readout h-7 w-32 px-2 text-[12px]"
+      />
+    </label>
+  );
+}
+
 function DueDatePopoverBody({
   value,
   onChange,
@@ -93,8 +162,11 @@ function DueDatePopoverBody({
   const todayIso = useTodayIso();
   const [offsetMin, setOffsetMin] = useState(0);
   const [baseSnapshot, setBaseSnapshot] = useState<DueDateValue>(value);
+  const [calendarMode, setCalendarMode] = useState<'SOLAR' | 'LUNAR'>('SOLAR');
   const settings = useLiveQuery(() => db.settings.get(DEFAULT_SETTINGS_ID), [], undefined);
   const weekStart: 0 | 1 = settings?.weekStart ?? 1;
+  const showLunarCalendar = settings?.showLunarCalendar ?? true;
+  const lunarEquivalent = showLunarCalendar && value.dueDate ? solarToLunar(value.dueDate) : null;
 
   const commitSnapshot = (next: DueDateValue) => {
     setBaseSnapshot(next);
@@ -102,48 +174,55 @@ function DueDatePopoverBody({
     onChange(next);
   };
 
+  const handleSelectDate = (dueDate: string) =>
+    commitSnapshot({ dueDate, dueTime: value.dueTime, isAllDay: value.dueTime === null });
+
   return (
     <div className="space-y-3">
       <DueDatePresets
         selectedDate={value.dueDate}
         todayIso={todayIso}
-        onSelectDate={(dueDate) =>
-          commitSnapshot({ dueDate, dueTime: value.dueTime, isAllDay: value.dueTime === null })
-        }
+        onSelectDate={handleSelectDate}
         onClear={() => {
           onChange({ dueDate: null, dueTime: null, isAllDay: true });
           onClose();
         }}
       />
 
-      <CalendarMini
-        value={value.dueDate}
-        weekStart={weekStart}
-        todayIso={todayIso}
-        onSelect={(dueDate) =>
-          commitSnapshot({ dueDate, dueTime: value.dueTime, isAllDay: value.dueTime === null })
-        }
-        className="mx-auto"
-      />
+      <DueCalendarSwitcher mode={calendarMode} onChange={setCalendarMode} />
 
-      <label className="flex items-center justify-between gap-2">
-        <span className="shrink-0 text-[11px] font-medium text-[var(--text-muted)]">时间</span>
-        <Input
-          type="time"
-          aria-label="截止时间"
-          data-testid="due-time-input"
-          value={value.dueTime ?? ''}
-          onChange={(e) => {
-            const nextTime = e.target.value || null;
-            commitSnapshot({
-              dueDate: value.dueDate ?? todayIso,
-              dueTime: nextTime,
-              isAllDay: nextTime === null,
-            });
-          }}
-          className="tabular-readout h-7 w-32 px-2 text-[12px]"
+      {calendarMode === 'SOLAR' ? (
+        <CalendarMini
+          value={value.dueDate}
+          weekStart={weekStart}
+          todayIso={todayIso}
+          showLunar={showLunarCalendar}
+          onSelect={handleSelectDate}
+          className="mx-auto"
         />
-      </label>
+      ) : (
+        <LunarDatePicker value={value.dueDate} todayIso={todayIso} onSelect={handleSelectDate} />
+      )}
+
+      {lunarEquivalent && (
+        <p
+          data-testid="due-lunar-equivalent"
+          className="text-center text-[11px] text-[var(--text-muted)]"
+        >
+          农历{formatLunarShort(lunarEquivalent)}
+        </p>
+      )}
+
+      <DueTimeRow
+        dueTime={value.dueTime}
+        onChangeTime={(nextTime) =>
+          commitSnapshot({
+            dueDate: value.dueDate ?? todayIso,
+            dueTime: nextTime,
+            isAllDay: nextTime === null,
+          })
+        }
+      />
 
       <Separator />
 

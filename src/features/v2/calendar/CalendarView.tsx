@@ -111,6 +111,7 @@ interface CalendarMainStageProps {
   todayIso: string;
   nowMinutes: number;
   weekStart: 0 | 1;
+  showLunar: boolean;
   isMobile: boolean;
   partitioned: PartitionedCalendarTasks;
   selectedTaskId: string | null;
@@ -131,6 +132,7 @@ function CalendarMainStage({
   todayIso,
   nowMinutes,
   weekStart,
+  showLunar,
   isMobile,
   partitioned,
   selectedTaskId,
@@ -153,6 +155,7 @@ function CalendarMainStage({
             anchorIso={anchorIso}
             todayIso={todayIso}
             weekStart={weekStart}
+            showLunar={showLunar}
             isMobile={isMobile}
             partitioned={partitioned}
             selectedTaskId={selectedTaskId}
@@ -167,6 +170,7 @@ function CalendarMainStage({
             todayIso={todayIso}
             nowMinutes={nowMinutes}
             weekStart={weekStart}
+            showLunar={showLunar}
             partitioned={partitioned}
             selectedTaskId={selectedTaskId}
             onSelectTask={onSelectTask}
@@ -180,6 +184,7 @@ function CalendarMainStage({
             anchorIso={anchorIso}
             todayIso={todayIso}
             nowMinutes={nowMinutes}
+            showLunar={showLunar}
             partitioned={partitioned}
             selectedTaskId={selectedTaskId}
             onSelectTask={onSelectTask}
@@ -223,6 +228,7 @@ function useCalendarViewModel(isMobile: boolean) {
   const allTasks = useLiveQuery(() => db.tasks.toArray(), [], [] as TaskEntity[]);
   const settings = useLiveQuery(() => db.settings.get(DEFAULT_SETTINGS_ID), [], undefined);
   const weekStart: 0 | 1 = settings?.weekStart ?? 1;
+  const showLunar = settings?.showLunarCalendar ?? true;
   const nowMinutes = useNowMinutes();
 
   const partitioned = useMemo(
@@ -282,6 +288,7 @@ function useCalendarViewModel(isMobile: boolean) {
     selectedTaskId,
     setSelectedTaskId,
     weekStart,
+    showLunar,
     nowMinutes,
     partitioned,
     handleCommitDuration,
@@ -336,6 +343,7 @@ export function CalendarView({
           todayIso={vm.todayIso}
           nowMinutes={vm.nowMinutes}
           weekStart={vm.weekStart}
+          showLunar={vm.showLunar}
           isMobile={isMobile}
           partitioned={vm.partitioned}
           selectedTaskId={vm.selectedTaskId}

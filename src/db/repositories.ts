@@ -95,6 +95,7 @@ export interface UpdateSettingsPatch {
   quietHoursEnabled?: boolean | undefined;
   quietHoursStart?: string | undefined;
   quietHoursEnd?: string | undefined;
+  showLunarCalendar?: boolean | undefined;
 }
 
 export type MarkSyncedPatch = Partial<Omit<SyncMetaEntity, 'key'>>;
@@ -136,6 +137,7 @@ function createDefaultSettings(now: number): UserSettingsEntity {
     quietHoursEnabled: false,
     quietHoursStart: '23:00',
     quietHoursEnd: '08:00',
+    showLunarCalendar: true,
   };
 }
 

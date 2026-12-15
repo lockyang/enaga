@@ -3,6 +3,7 @@ import {
   formatDateIso,
   type NlpCandidate,
   type NlpChipKind,
+  type NlpLunarMeta,
 } from './nlpPatterns';
 import {
   filterDateContextCandidates,
@@ -98,6 +99,72 @@ function buildCleanTitle(input: string, activeChips: readonly NlpChip[]): string
   return parts.join('').replace(/\s+/g, ' ').trim();
 }
 
+function collectParsedFields(
+  activeCandidates: readonly NlpCandidate[],
+  resolved: ReturnType<typeof resolveMeridiemAndSchedules>,
+): {
+  explicitDate: string | null;
+  dueTime: string | null;
+  priority: Priority | null;
+  tagNames: string[];
+  listName: string | null;
+  repeatRule: RepeatRule | null;
+  meridiemDirective: 'am' | 'pm' | null;
+} {
+  let explicitDate: string | null = null;
+  let dueTime: string | null = null;
+  let priority: Priority | null = null;
+  const tagNames: string[] = [];
+  let listName: string | null = null;
+  let repeatRule: RepeatRule | null = null;
+  let meridiemDirective: 'am' | 'pm' | null = null;
+  let lunarDateMeta: NlpLunarMeta | undefined;
+
+  for (const candidate of activeCandidates) {
+    const id = makeNlpChipId(candidate);
+    if (candidate.kind === 'date' && candidate.dateValue !== undefined) {
+      explicitDate = resolved.resolvedDateByChipId.get(id) ?? candidate.dateValue;
+      if (candidate.dateMeta?.lunar !== undefined) {
+        lunarDateMeta = candidate.dateMeta.lunar;
+      }
+    } else if (candidate.kind === 'time' && candidate.timeValue !== undefined) {
+      dueTime = resolved.resolvedTimeByChipId.get(id) ?? candidate.timeValue;
+    } else if (candidate.kind === 'priority' && candidate.priorityValue !== undefined) {
+      priority = candidate.priorityValue;
+    } else if (candidate.kind === 'tag' && candidate.tagValue !== undefined) {
+      if (!tagNames.includes(candidate.tagValue)) {
+        tagNames.push(candidate.tagValue);
+      }
+    } else if (candidate.kind === 'list' && candidate.listValue !== undefined) {
+      listName = candidate.listValue;
+    } else if (candidate.kind === 'repeat' && candidate.repeatValue !== undefined) {
+      repeatRule = candidate.repeatValue;
+      if (candidate.dateValue !== undefined && explicitDate === null) {
+        explicitDate = candidate.dateValue;
+      }
+    } else if (candidate.kind === 'meridiem' && candidate.meridiemValue !== undefined) {
+      meridiemDirective = candidate.meridiemValue;
+    }
+  }
+
+  if (
+    repeatRule !== null &&
+    repeatRule.freq === 'YEARLY' &&
+    repeatRule.calendar !== 'LUNAR' &&
+    lunarDateMeta !== undefined
+  ) {
+    repeatRule = {
+      ...repeatRule,
+      calendar: 'LUNAR',
+      lunarMonth: lunarDateMeta.month,
+      lunarDay: lunarDateMeta.day,
+      lunarIsLeapMonth: lunarDateMeta.isLeapMonth,
+    };
+  }
+
+  return { explicitDate, dueTime, priority, tagNames, listName, repeatRule, meridiemDirective };
+}
+
 export function parseQuickAddInput(input: string, options?: NlpParseOptions): NlpParseResult {
   const referenceDate = options?.referenceDate ?? new Date();
   const dismissedChipIds = options?.dismissedChipIds;
@@ -143,34 +210,8 @@ export function parseQuickAddInput(input: string, options?: NlpParseOptions): Nl
     };
   });
 
-  let explicitDate: string | null = null;
-  let dueTime: string | null = null;
-  let priority: Priority | null = null;
-  const tagNames: string[] = [];
-  let listName: string | null = null;
-  let repeatRule: RepeatRule | null = null;
-  let meridiemDirective: 'am' | 'pm' | null = null;
-
-  for (const candidate of activeCandidates) {
-    const id = makeNlpChipId(candidate);
-    if (candidate.kind === 'date' && candidate.dateValue !== undefined) {
-      explicitDate = resolved.resolvedDateByChipId.get(id) ?? candidate.dateValue;
-    } else if (candidate.kind === 'time' && candidate.timeValue !== undefined) {
-      dueTime = resolved.resolvedTimeByChipId.get(id) ?? candidate.timeValue;
-    } else if (candidate.kind === 'priority' && candidate.priorityValue !== undefined) {
-      priority = candidate.priorityValue;
-    } else if (candidate.kind === 'tag' && candidate.tagValue !== undefined) {
-      if (!tagNames.includes(candidate.tagValue)) {
-        tagNames.push(candidate.tagValue);
-      }
-    } else if (candidate.kind === 'list' && candidate.listValue !== undefined) {
-      listName = candidate.listValue;
-    } else if (candidate.kind === 'repeat' && candidate.repeatValue !== undefined) {
-      repeatRule = candidate.repeatValue;
-    } else if (candidate.kind === 'meridiem' && candidate.meridiemValue !== undefined) {
-      meridiemDirective = candidate.meridiemValue;
-    }
-  }
+  const { explicitDate, dueTime, priority, tagNames, listName, repeatRule, meridiemDirective } =
+    collectParsedFields(activeCandidates, resolved);
 
   const firstBatch = resolved.schedules.length >= 2 ? resolved.schedules[0] : undefined;
   const finalDueTime = firstBatch ? firstBatch.dueTime : dueTime;

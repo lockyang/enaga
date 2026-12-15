@@ -80,7 +80,12 @@ function TaskDetailToolbar({
           value={existingReminders}
           onChange={(reminders) => onPatch({ reminders })}
         />
-        <RepeatPicker value={task.repeatRule} onChange={(repeatRule) => onPatch({ repeatRule })} />
+        <RepeatPicker
+          value={task.repeatRule}
+          dueDate={task.dueDate}
+          onChange={(repeatRule) => onPatch({ repeatRule })}
+          onApplyRepeat={(patch) => onPatch(patch)}
+        />
       </div>
 
       <div className="flex shrink-0 items-center gap-1">

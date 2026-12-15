@@ -16,7 +16,7 @@ import {
   rescheduleTaskDate,
   softDeleteTaskWithUndo,
 } from './taskActions';
-import { formatRelativeDue } from './taskDateUtils';
+import { formatRelativeDue, formatRepeatSummary } from './taskDateUtils';
 
 interface TaskRowProps {
   task: TaskEntity;
@@ -74,7 +74,20 @@ function TaskMetaBadges({
           <RollingNumber value={doneSubtasks} />/{activeSubtasks.length}
         </span>
       )}
-      {task.repeatRule && <Repeat className="h-3 w-3 text-[var(--text-muted)]" />}
+      {task.repeatRule && (
+        <span className="inline-flex items-center gap-0.5">
+          <Repeat className="h-3 w-3 text-[var(--text-muted)]" />
+          {task.repeatRule.calendar === 'LUNAR' && (
+            <span
+              data-testid="task-lunar-badge"
+              title={formatRepeatSummary(task.repeatRule)}
+              className="rounded-[var(--radius-xs)] bg-[var(--accent-subtle)] px-1 text-[10px] leading-4 font-medium text-[var(--accent-cobalt)]"
+            >
+              农
+            </span>
+          )}
+        </span>
+      )}
       {task.isPinned && <Pin className="h-3 w-3 text-[var(--accent-cobalt)]" />}
       {due.text && !isCompleted && (
         <span className={`tabular-readout text-[11px] font-medium ${dueColorClass}`}>

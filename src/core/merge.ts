@@ -85,6 +85,7 @@ export const SETTINGS_SYNC_FIELDS: readonly UserSettingsSyncField[] = [
   'quietHoursEnabled',
   'quietHoursStart',
   'quietHoursEnd',
+  'showLunarCalendar',
 ];
 
 export const POMODORO_SYNC_FIELDS: readonly PomodoroSessionSyncField[] = [

@@ -373,4 +373,297 @@ describe('parseQuickAddInput', () => {
       expect(parsed.dueTime).toBeNull();
     }
   });
+
+  it('parses yearly lunar repeat patterns with companion dueDate and cleanTitle stripping', () => {
+    const cases: Array<{
+      input: string;
+      cleanTitle: string;
+      dueDate: string;
+      rawText: string;
+      lunarMonth: number;
+      lunarDay: number;
+      lunarIsLeapMonth: boolean;
+    }> = [
+      {
+        input: '每年农历八月十五 赏月',
+        cleanTitle: '赏月',
+        dueDate: '2027-09-15',
+        rawText: '每年农历八月十五',
+        lunarMonth: 8,
+        lunarDay: 15,
+        lunarIsLeapMonth: false,
+      },
+      {
+        input: '每年 农历八月十五 赏月',
+        cleanTitle: '赏月',
+        dueDate: '2027-09-15',
+        rawText: '每年 农历八月十五',
+        lunarMonth: 8,
+        lunarDay: 15,
+        lunarIsLeapMonth: false,
+      },
+      {
+        input: '每年阴历8月15 家庭聚餐',
+        cleanTitle: '家庭聚餐',
+        dueDate: '2027-09-15',
+        rawText: '每年阴历8月15',
+        lunarMonth: 8,
+        lunarDay: 15,
+        lunarIsLeapMonth: false,
+      },
+      {
+        input: '每年农历腊月廿九 祭祖',
+        cleanTitle: '祭祖',
+        dueDate: '2027-02-05',
+        rawText: '每年农历腊月廿九',
+        lunarMonth: 12,
+        lunarDay: 29,
+        lunarIsLeapMonth: false,
+      },
+      {
+        input: '每年农历闰四月初三 纪念日',
+        cleanTitle: '纪念日',
+        dueDate: '2027-05-08',
+        rawText: '每年农历闰四月初三',
+        lunarMonth: 4,
+        lunarDay: 3,
+        lunarIsLeapMonth: true,
+      },
+      {
+        input: '每年农历除夕 吃年夜饭',
+        cleanTitle: '吃年夜饭',
+        dueDate: '2027-02-05',
+        rawText: '每年农历除夕',
+        lunarMonth: 12,
+        lunarDay: -1,
+        lunarIsLeapMonth: false,
+      },
+      {
+        input: '农历每年八月十五 拜月',
+        cleanTitle: '拜月',
+        dueDate: '2027-09-15',
+        rawText: '农历每年八月十五',
+        lunarMonth: 8,
+        lunarDay: 15,
+        lunarIsLeapMonth: false,
+      },
+    ];
+
+    for (const tc of cases) {
+      const parsed = parseQuickAddInput(tc.input, { referenceDate: REF_DATE });
+      expect(parsed.cleanTitle).toBe(tc.cleanTitle);
+      expect(parsed.dueDate).toBe(tc.dueDate);
+      expect(parsed.isAllDay).toBe(true);
+      expect(parsed.repeatRule).toEqual({
+        freq: 'YEARLY',
+        interval: 1,
+        calendar: 'LUNAR',
+        lunarMonth: tc.lunarMonth,
+        lunarDay: tc.lunarDay,
+        lunarIsLeapMonth: tc.lunarIsLeapMonth,
+        anchor: 'SCHEDULE',
+      });
+      expect(parsed.chips.map((c) => [c.kind, c.rawText])).toEqual([['repeat', tc.rawText]]);
+      assertOffsetsMatch(tc.input, parsed.chips);
+    }
+
+    const withTime = parseQuickAddInput('每年农历八月十五 20:00 赏月', { referenceDate: REF_DATE });
+    expect(withTime.cleanTitle).toBe('赏月');
+    expect(withTime.dueDate).toBe('2027-09-15');
+    expect(withTime.dueTime).toBe('20:00');
+    expect(withTime.isAllDay).toBe(false);
+    expect(withTime.repeatRule?.calendar).toBe('LUNAR');
+
+    // Explicit date candidate overrides repeat's companion dateValue regardless of order
+    const explicitBefore = parseQuickAddInput('明天 每年农历八月十五 赏月', {
+      referenceDate: REF_DATE,
+    });
+    expect(explicitBefore.dueDate).toBe('2026-12-11');
+    const explicitAfter = parseQuickAddInput('每年农历八月十五 明天 赏月', {
+      referenceDate: REF_DATE,
+    });
+    expect(explicitAfter.dueDate).toBe('2026-12-11');
+  });
+
+  it('parses monthly lunar repeat patterns without hijacking solar monthly syntax', () => {
+    const cases: Array<{
+      input: string;
+      cleanTitle: string;
+      dueDate: string;
+      rawText: string;
+      lunarDay: number;
+    }> = [
+      {
+        input: '每月农历初一 吃素',
+        cleanTitle: '吃素',
+        dueDate: '2027-01-08',
+        rawText: '每月农历初一',
+        lunarDay: 1,
+      },
+      {
+        input: '每月农历十五 祈福',
+        cleanTitle: '祈福',
+        dueDate: '2026-12-23',
+        rawText: '每月农历十五',
+        lunarDay: 15,
+      },
+      {
+        input: '农历每月初一 整理',
+        cleanTitle: '整理',
+        dueDate: '2027-01-08',
+        rawText: '农历每月初一',
+        lunarDay: 1,
+      },
+      {
+        input: '每月农历最后一天 复盘',
+        cleanTitle: '复盘',
+        dueDate: '2027-01-07',
+        rawText: '每月农历最后一天',
+        lunarDay: -1,
+      },
+      {
+        input: '每月初一 打卡',
+        cleanTitle: '打卡',
+        dueDate: '2027-01-08',
+        rawText: '每月初一',
+        lunarDay: 1,
+      },
+      {
+        input: '每月十五 还愿',
+        cleanTitle: '还愿',
+        dueDate: '2026-12-23',
+        rawText: '每月十五',
+        lunarDay: 15,
+      },
+      {
+        input: '每月廿五 记账',
+        cleanTitle: '记账',
+        dueDate: '2027-01-02',
+        rawText: '每月廿五',
+        lunarDay: 25,
+      },
+    ];
+
+    for (const tc of cases) {
+      const parsed = parseQuickAddInput(tc.input, { referenceDate: REF_DATE });
+      expect(parsed.cleanTitle).toBe(tc.cleanTitle);
+      expect(parsed.dueDate).toBe(tc.dueDate);
+      expect(parsed.repeatRule).toEqual({
+        freq: 'MONTHLY',
+        interval: 1,
+        calendar: 'LUNAR',
+        lunarDay: tc.lunarDay,
+        anchor: 'SCHEDULE',
+      });
+      expect(parsed.chips.map((c) => [c.kind, c.rawText])).toEqual([['repeat', tc.rawText]]);
+      assertOffsetsMatch(tc.input, parsed.chips);
+    }
+
+    // Solar monthly syntax remains solar
+    expect(parseQuickAddInput('每月15号 还款', { referenceDate: REF_DATE }).dueDate).toBeNull();
+    expect(parseQuickAddInput('每月15号 还款', { referenceDate: REF_DATE }).repeatRule).toEqual({
+      freq: 'MONTHLY',
+      interval: 1,
+      byMonthDay: 15,
+      anchor: 'SCHEDULE',
+    });
+  });
+
+  it('parses single lunar dates, 今年/明年 overrides, leap months, 除夕, and avoids solar 8月15日 collision', () => {
+    expect(parseQuickAddInput('农历八月十五 中秋', { referenceDate: REF_DATE }).dueDate).toBe(
+      '2027-09-15',
+    );
+    expect(parseQuickAddInput('阴历正月初一 拜年', { referenceDate: REF_DATE }).dueDate).toBe(
+      '2027-02-06',
+    );
+    expect(parseQuickAddInput('农历腊月廿九 买年货', { referenceDate: REF_DATE }).dueDate).toBe(
+      '2027-02-05',
+    );
+    expect(parseQuickAddInput('农历除夕 贴春联', { referenceDate: REF_DATE }).dueDate).toBe(
+      '2027-02-05',
+    );
+
+    // 今年 / 明年 resolve within target lunar year
+    expect(parseQuickAddInput('今年农历八月十五 中秋', { referenceDate: REF_DATE }).dueDate).toBe(
+      '2026-09-25',
+    );
+    expect(parseQuickAddInput('明年农历八月十五 中秋', { referenceDate: REF_DATE }).dueDate).toBe(
+      '2027-09-15',
+    );
+    expect(parseQuickAddInput('今年农历除夕 守岁', { referenceDate: REF_DATE }).dueDate).toBe(
+      '2027-02-05',
+    );
+    expect(parseQuickAddInput('明年农历除夕 守岁', { referenceDate: REF_DATE }).dueDate).toBe(
+      '2028-01-25',
+    );
+
+    // Leap month resolved accurately in a year that has that leap month (2020 has leap 4th month)
+    const leap2020Ref = new Date(2020, 3, 1, 9, 0, 0);
+    const leapDate = parseQuickAddInput('农历闰四月初三 纪念', { referenceDate: leap2020Ref });
+    expect(leapDate.dueDate).toBe('2020-05-25');
+    expect(leapDate.cleanTitle).toBe('纪念');
+
+    // Non-collision with solar 8月15日
+    const lunarNumeric = parseQuickAddInput('农历8月15日 赏月', { referenceDate: REF_DATE });
+    expect(lunarNumeric.dueDate).toBe('2027-09-15');
+    expect(lunarNumeric.cleanTitle).toBe('赏月');
+    expect(lunarNumeric.chips.map((c) => [c.kind, c.rawText])).toEqual([['date', '农历8月15日']]);
+    assertOffsetsMatch('农历8月15日 赏月', lunarNumeric.chips);
+
+    const solarNumeric = parseQuickAddInput('8月15日 纪念日', { referenceDate: REF_DATE });
+    expect(solarNumeric.dueDate).toBe('2027-08-15');
+    expect(solarNumeric.cleanTitle).toBe('纪念日');
+  });
+
+  it('upgrades separate lunar date + generic 每年 repeat rule and preserves batch scheduling', () => {
+    const pairedInput = '妈妈生日 农历八月十五 每年';
+    const paired = parseQuickAddInput(pairedInput, { referenceDate: REF_DATE });
+    expect(paired.cleanTitle).toBe('妈妈生日');
+    expect(paired.dueDate).toBe('2027-09-15');
+    expect(paired.repeatRule).toEqual({
+      freq: 'YEARLY',
+      interval: 1,
+      anchor: 'SCHEDULE',
+      calendar: 'LUNAR',
+      lunarMonth: 8,
+      lunarDay: 15,
+      lunarIsLeapMonth: false,
+    });
+    expect(paired.chips.map((c) => [c.kind, c.rawText])).toEqual([
+      ['date', '农历八月十五'],
+      ['repeat', '每年'],
+    ]);
+    assertOffsetsMatch(pairedInput, paired.chips);
+
+    // Dismissing the lunar date chip reverts repeatRule back to generic YEARLY
+    const dateChip = paired.chips.find((c) => c.kind === 'date');
+    expect(dateChip).toBeDefined();
+    const afterDismiss = parseQuickAddInput(pairedInput, {
+      referenceDate: REF_DATE,
+      dismissedChipIds: new Set([dateChip!.id]),
+    });
+    expect(afterDismiss.cleanTitle).toBe('妈妈生日 农历八月十五');
+    expect(afterDismiss.dueDate).toBeNull();
+    expect(afterDismiss.repeatRule).toEqual({
+      freq: 'YEARLY',
+      interval: 1,
+      anchor: 'SCHEDULE',
+    });
+
+    // Batch scheduling & date-context hour regression
+    const batch = parseQuickAddInput('钢琴课 周一 3. 周二 6.30 +pm', { referenceDate: REF_DATE });
+    expect(batch.cleanTitle).toBe('钢琴课');
+    expect(batch.schedules).toHaveLength(2);
+    expect(batch.schedules.map((s) => `${s.dueDate} ${s.dueTime}`)).toEqual([
+      '2026-12-14 15:00',
+      '2026-12-15 18:30',
+    ]);
+
+    const lunarWithContextHour = parseQuickAddInput('农历8月15 3点 聚会', {
+      referenceDate: REF_DATE,
+    });
+    expect(lunarWithContextHour.dueDate).toBe('2027-09-15');
+    expect(lunarWithContextHour.dueTime).toBe('15:00');
+    expect(lunarWithContextHour.cleanTitle).toBe('聚会');
+  });
 });
