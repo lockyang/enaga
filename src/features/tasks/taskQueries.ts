@@ -1,3 +1,4 @@
+import { compareTaskDueSchedule } from '../../core/dueSchedule';
 import { INBOX_LIST_ID, type ListEntity, type TagEntity, type TaskEntity } from '../../core/types';
 import type { SmartViewType } from '../../db/repositories';
 import { getLocale, t, type ResolvedLocale } from '../../i18n';
@@ -38,10 +39,9 @@ export function sortTasks(
     if (sortBy === 'priority' && a.priority !== b.priority) {
       return b.priority - a.priority;
     }
-    if (sortBy === 'dueDate' && a.dueDate !== b.dueDate) {
-      if (a.dueDate === null) return 1;
-      if (b.dueDate === null) return -1;
-      return compareStrings(a.dueDate, b.dueDate);
+    if (sortBy === 'dueDate') {
+      const dueCmp = compareTaskDueSchedule(a, b);
+      if (dueCmp !== 0) return dueCmp;
     }
     if (sortBy === 'title') {
       const titleCmp = a.title.localeCompare(b.title, collatorLocale);

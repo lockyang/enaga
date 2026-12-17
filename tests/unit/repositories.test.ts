@@ -371,4 +371,44 @@ describe('EnagaDatabase & repositories', () => {
       await db2.delete();
     }
   });
+
+  it('orders same-day tasks chronologically by dueTime before all-day in today and next7 views', async () => {
+    const repo = createRepositories(db, () => (now += 10));
+    const today = '2026-12-10';
+
+    await repo.createTask({ id: 'td-allday', title: 'All day', dueDate: today, sortOrder: 'a0' });
+    await repo.createTask({
+      id: 'td-1600',
+      title: 'Late',
+      dueDate: today,
+      dueTime: '16:00',
+      sortOrder: 'a1',
+    });
+    await repo.createTask({
+      id: 'td-0900',
+      title: 'Early',
+      dueDate: today,
+      dueTime: '09:00',
+      sortOrder: 'a2',
+    });
+    await repo.createTask({
+      id: 'tm-allday',
+      title: 'Tomorrow all day',
+      dueDate: '2026-12-11',
+      sortOrder: 'a0',
+    });
+    await repo.createTask({
+      id: 'tm-1030',
+      title: 'Tomorrow timed',
+      dueDate: '2026-12-11',
+      dueTime: '10:30',
+      sortOrder: 'a1',
+    });
+
+    const todayIds = (await repo.listTasksBySmartView('today', today)).map((t) => t.id);
+    expect(todayIds).toEqual(['td-0900', 'td-1600', 'td-allday']);
+
+    const next7Ids = (await repo.listTasksBySmartView('next7', today)).map((t) => t.id);
+    expect(next7Ids).toEqual(['td-0900', 'td-1600', 'td-allday', 'tm-1030', 'tm-allday']);
+  });
 });

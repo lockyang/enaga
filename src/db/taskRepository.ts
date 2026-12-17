@@ -1,4 +1,5 @@
 import { buildFieldClock, createFieldStamp, nextLogicalTimestamp } from '../core/clock';
+import { compareTaskDueSchedule } from '../core/dueSchedule';
 import { normalizeReminders, resolveDefaultTaskReminders } from '../core/reminders';
 import {
   DEFAULT_SETTINGS_ID,
@@ -424,10 +425,9 @@ function sortTasksForView(tasks: TaskEntity[], view: SmartViewType): TaskEntity[
     if (view === 'completed')
       return (b.completedAt ?? b.updatedAt) - (a.completedAt ?? a.updatedAt);
     if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
-    if ((view === 'today' || view === 'next7') && a.dueDate !== b.dueDate) {
-      if (a.dueDate === null) return 1;
-      if (b.dueDate === null) return -1;
-      return compareAscii(a.dueDate, b.dueDate);
+    if (view === 'today' || view === 'next7') {
+      const dueCmp = compareTaskDueSchedule(a, b);
+      if (dueCmp !== 0) return dueCmp;
     }
     const orderCmp = compareAscii(a.sortOrder, b.sortOrder);
     return orderCmp !== 0 ? orderCmp : a.createdAt - b.createdAt;

@@ -1,3 +1,4 @@
+import { compareTaskDueSchedule } from '../../src/core/dueSchedule';
 import {
   INBOX_LIST_ID,
   type DriveActiveSnapshot,
@@ -57,16 +58,8 @@ function buildLookupMaps(snapshot: DriveActiveSnapshot): LookupMaps {
 function sortTasksForAgent(tasks: readonly TaskEntity[]): TaskEntity[] {
   return [...tasks].sort((a, b) => {
     if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
-    if (a.dueDate !== b.dueDate) {
-      if (a.dueDate === null) return 1;
-      if (b.dueDate === null) return -1;
-      return a.dueDate.localeCompare(b.dueDate);
-    }
-    if (a.dueTime !== b.dueTime) {
-      if (a.dueTime === null) return 1;
-      if (b.dueTime === null) return -1;
-      return a.dueTime.localeCompare(b.dueTime);
-    }
+    const dueCmp = compareTaskDueSchedule(a, b);
+    if (dueCmp !== 0) return dueCmp;
     if (a.priority !== b.priority) return b.priority - a.priority;
     return a.sortOrder.localeCompare(b.sortOrder);
   });
