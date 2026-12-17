@@ -130,6 +130,31 @@ describe('groupTasksByQuadrant', () => {
     expect(todayOnlyWindow.q3).toEqual([]);
     expect(todayOnlyWindow.q4.map((t) => t.id)).toEqual(['t-q3', 't-q4']);
   });
+
+  it('orders equal-priority same-day tasks by dueTime before all-day', () => {
+    const sameDayTasks: TaskEntity[] = [
+      makeTask({ id: 'allday', priority: 3, dueDate: TODAY, dueTime: null, sortOrder: 'a0' }),
+      makeTask({
+        id: 'pm',
+        priority: 3,
+        dueDate: TODAY,
+        dueTime: '15:00',
+        isAllDay: false,
+        sortOrder: 'a1',
+      }),
+      makeTask({
+        id: 'am',
+        priority: 3,
+        dueDate: TODAY,
+        dueTime: '08:30',
+        isAllDay: false,
+        sortOrder: 'a2',
+      }),
+    ];
+
+    const grouped = groupTasksByQuadrant(sameDayTasks, TODAY);
+    expect(grouped.q1.map((t) => t.id)).toEqual(['am', 'pm', 'allday']);
+  });
 });
 
 describe('computeQuadrantDropPatch', () => {

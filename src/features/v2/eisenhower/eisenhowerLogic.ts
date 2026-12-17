@@ -1,3 +1,4 @@
+import { compareTaskDueSchedule } from '../../../core/dueSchedule';
 import type { Priority, TaskEntity } from '../../../core/types';
 import type { TranslationKey } from '../../../i18n';
 import { addDaysIso, diffDaysIso } from '../../tasks/taskDateUtils';
@@ -122,11 +123,8 @@ export function computeQuadrantDropPatch(
 function compareQuadrantTasks(a: TaskEntity, b: TaskEntity): number {
   if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
   if (a.priority !== b.priority) return b.priority - a.priority;
-  if (a.dueDate !== b.dueDate) {
-    if (a.dueDate === null) return 1;
-    if (b.dueDate === null) return -1;
-    return a.dueDate < b.dueDate ? -1 : 1;
-  }
+  const dueCmp = compareTaskDueSchedule(a, b);
+  if (dueCmp !== 0) return dueCmp;
   if (a.sortOrder !== b.sortOrder) return a.sortOrder < b.sortOrder ? -1 : 1;
   return a.createdAt - b.createdAt;
 }
