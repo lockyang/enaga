@@ -22,6 +22,7 @@ export interface SendWebPushResult {
 
 export interface ExternalChannelNotification {
   title: string;
+  subtitle?: string;
   body: string;
   fullUrl: string;
   taskId?: string;
@@ -244,6 +245,11 @@ export function normalizeBarkUrl(rawUrl: string): string {
   return `${parsed.origin}${normalizedPath}${parsed.search}`;
 }
 
+function resolveBarkIconUrl(fullUrl: string): string | undefined {
+  const parsed = parseSafePublicHttpsUrl(fullUrl);
+  return parsed ? `${parsed.origin}/icons/icon-192.png` : undefined;
+}
+
 /**
  * Dispatches a notification to an external Bark or generic Webhook channel.
  */
@@ -259,11 +265,17 @@ export async function sendExternalChannel(input: {
     let payload: Record<string, unknown>;
     if (input.kind === 'bark') {
       targetUrl = normalizeBarkUrl(input.url);
+      const icon = resolveBarkIconUrl(input.notification.fullUrl);
       payload = {
         title: input.notification.title,
+        subtitle: input.notification.subtitle?.trim() || 'Enaga · 待办提醒',
         body: input.notification.body,
         group: 'Enaga',
+        level: 'timeSensitive',
+        isArchive: 1,
         url: input.notification.fullUrl,
+        ...(icon ? { icon } : {}),
+        ...(input.notification.taskId ? { id: `enaga-${input.notification.taskId}` } : {}),
       };
     } else {
       const parsed = parseSafePublicHttpsUrl(input.url);

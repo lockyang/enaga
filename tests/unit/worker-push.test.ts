@@ -335,8 +335,12 @@ describe('worker web push cryptography', () => {
       url: 'https://api.day.app/deviceKey123',
       body: {
         title: '买牛奶',
+        subtitle: 'Enaga · 待办提醒',
         body: '准时提醒',
         group: 'Enaga',
+        level: 'timeSensitive',
+        isArchive: 1,
+        icon: 'https://enaga.example.com/icons/icon-192.png',
         url: 'https://enaga.example.com/tasks/today?task=1',
       },
     });
@@ -635,8 +639,13 @@ describe('worker push routes & UserPushScheduler', () => {
     const barkReq = dispatchedRequests.find((r) => r.url === 'https://api.day.app/bark-key-1');
     expect(barkReq?.bodyJson).toEqual({
       title: '提交周报',
+      subtitle: 'Enaga · 待办提醒',
       body: '提前 30 分钟提醒',
       group: 'Enaga',
+      level: 'timeSensitive',
+      isArchive: 1,
+      icon: 'https://app.enaga.test/icons/icon-192.png',
+      id: 'enaga-task-1',
       url: 'https://app.enaga.test/tasks/today?task=task-1',
     });
 
