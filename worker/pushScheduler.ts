@@ -410,7 +410,8 @@ export class UserPushScheduler implements DurableObject {
     const cfg = this.loadConfig();
     const meta = this.qFirst<SqlRow>('SELECT owner_key, origin FROM meta WHERE id = 1');
     const origin = String(meta?.origin ?? '');
-    const body = formatBody(row.offset_minutes);
+    const isTest = row.task_id === 'test-reminder';
+    const body = isTest ? '推送通道工作正常，点击打开今日任务' : formatBody(row.offset_minutes);
     const fullUrl = /^https?:\/\//i.test(row.url)
       ? row.url
       : `${origin}${row.url.startsWith('/') ? row.url : `/${row.url}`}`;
@@ -419,6 +420,7 @@ export class UserPushScheduler implements DurableObject {
       : { sent: 0, pruned: 0 };
     const notification = {
       title: row.title,
+      subtitle: isTest ? '推送测试' : 'Enaga · 待办提醒',
       body,
       fullUrl,
       taskId: row.task_id,
