@@ -358,6 +358,19 @@ class SyncEngineController implements SyncController {
     return folderId;
   }
 
+  private finalizeSyncState(user: AuthUser | null, lastSyncAt: number | null, pending: boolean) {
+    this.lastVisibilitySyncAt = lastSyncAt;
+    if (pending) this.enqueueFollowUp('mutation');
+    this.emitState({
+      status: pending ? 'syncing' : 'synced',
+      user,
+      lastSyncAt,
+      hasPendingLocalChanges: pending,
+      pendingCount: pending ? Math.max(1, this.state.pendingCount) : 0,
+      lastError: null,
+    });
+  }
+
   private async runSyncCycle(user: AuthUser | null): Promise<SyncResult> {
     const folderId = await this.resolveAppFolderId();
     const meta = await this.repos.getSyncMeta();
@@ -375,15 +388,11 @@ class SyncEngineController implements SyncController {
     const outcome = await this.runOptimisticMergeLoop(folderId, activeMeta);
     await this.runDailyBackupSafe(folderId, outcome.snapshot, outcome.meta, this.nowFn());
     const finalMeta = await this.repos.getSyncMeta();
-    this.lastVisibilitySyncAt = finalMeta.lastSyncAt;
-    this.emitState({
-      status: 'synced',
+    this.finalizeSyncState(
       user,
-      lastSyncAt: finalMeta.lastSyncAt,
-      hasPendingLocalChanges: false,
-      pendingCount: 0,
-      lastError: null,
-    });
+      finalMeta.lastSyncAt,
+      outcome.concurrentLocalChanges || finalMeta.hasPendingLocalChanges,
+    );
     return {
       status: 'synced',
       pushed: outcome.pushed,
@@ -402,23 +411,18 @@ class SyncEngineController implements SyncController {
     const now = this.nowFn();
     const localSnapshot = await this.repos.exportActiveSnapshot();
     await this.runDailyBackupSafe(folderId, localSnapshot, meta, now);
-    const updatedMeta = await this.repos.markSynced({
-      driveFolderId: folderId,
-      activeFileId: activeMeta.id,
-      lastHeadRevisionId: activeMeta.headRevisionId,
-      lastSyncedModifiedTime: activeMeta.modifiedTime,
-      lastSyncAt: now,
-      hasPendingLocalChanges: false,
-    });
-    this.lastVisibilitySyncAt = now;
-    this.emitState({
-      status: 'synced',
-      user,
-      lastSyncAt: updatedMeta.lastSyncAt,
-      hasPendingLocalChanges: false,
-      pendingCount: 0,
-      lastError: null,
-    });
+    const updatedMeta = await this.repos.markSynced(
+      {
+        driveFolderId: folderId,
+        activeFileId: activeMeta.id,
+        lastHeadRevisionId: activeMeta.headRevisionId,
+        lastSyncedModifiedTime: activeMeta.modifiedTime,
+        lastSyncAt: now,
+        hasPendingLocalChanges: false,
+      },
+      { expectedLogicalClock: meta.lastLogicalClock },
+    );
+    this.finalizeSyncState(user, updatedMeta.lastSyncAt, updatedMeta.hasPendingLocalChanges);
     return emptySyncResult('synced');
   }
 
@@ -474,10 +478,13 @@ class SyncEngineController implements SyncController {
       lastBackupDate: meta.lastBackupDate,
       now,
     });
-    await this.repos.markSynced({
-      lastBackupDate: backupResult.backupDate,
-      hasPendingLocalChanges: false,
-    });
+    await this.repos.markSynced(
+      {
+        lastBackupDate: backupResult.backupDate,
+        hasPendingLocalChanges: false,
+      },
+      { expectedLogicalClock: meta.lastLogicalClock },
+    );
   }
 }
 

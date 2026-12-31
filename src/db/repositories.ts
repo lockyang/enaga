@@ -103,7 +103,12 @@ export type MarkSyncedPatch = Partial<Omit<SyncMetaEntity, 'key'>>;
 
 export interface ApplySnapshotOptions {
   markClean?: boolean | undefined;
+  expectedLogicalClock?: number | undefined;
 }
+export type MarkSyncedOptions = Pick<ApplySnapshotOptions, 'expectedLogicalClock'>;
+
+const hasConcurrentClock = (current: number, expected?: number) =>
+  expected !== undefined && current > expected;
 
 const LIST_SYNC_FIELDS: readonly ListSyncField[] = [
   'name',
@@ -172,14 +177,23 @@ async function getSyncMetaOp(db: EnagaDatabase, nowFn: () => number): Promise<Sy
   return syncMeta;
 }
 
-async function markSyncedOp(db: EnagaDatabase, patch: MarkSyncedPatch): Promise<SyncMetaEntity> {
+async function markSyncedOp(
+  db: EnagaDatabase,
+  patch: MarkSyncedPatch,
+  options?: MarkSyncedOptions,
+): Promise<SyncMetaEntity> {
   return db.transaction('rw', [db.syncMeta], async () => {
     const current = await ensureSyncMeta(db);
     const next: SyncMetaEntity = {
       ...current,
       ...patch,
       key: 'primary',
-      hasPendingLocalChanges: patch.hasPendingLocalChanges ?? false,
+      hasPendingLocalChanges: hasConcurrentClock(
+        current.lastLogicalClock,
+        options?.expectedLogicalClock,
+      )
+        ? true
+        : (patch.hasPendingLocalChanges ?? false),
       lastLogicalClock: Math.max(current.lastLogicalClock, patch.lastLogicalClock ?? 0),
     };
     await db.syncMeta.put(next);
@@ -357,22 +371,23 @@ async function listSortedActive<
   return filtered.sort((a, b) => compareAscii(a.sortOrder, b.sortOrder));
 }
 
+const getSyncTables = (db: EnagaDatabase) => [
+  db.tasks,
+  db.lists,
+  db.folders,
+  db.tags,
+  db.settings,
+  db.pomodoroSessions,
+  db.habits,
+  db.habitLogs,
+  db.syncMeta,
+];
+
 async function exportActiveSnapshotOp(
   db: EnagaDatabase,
   nowFn: () => number,
 ): Promise<DriveActiveSnapshot> {
-  const tables = [
-    db.tasks,
-    db.lists,
-    db.folders,
-    db.tags,
-    db.settings,
-    db.pomodoroSessions,
-    db.habits,
-    db.habitLogs,
-    db.syncMeta,
-  ];
-  return db.transaction('rw', tables, async () => {
+  return db.transaction('rw', getSyncTables(db), async () => {
     const syncMeta = await ensureSyncMeta(db);
     const settings = await ensureSettingsRecord(db, nowFn);
     const [tasks, lists, folders, tags, pomodoroSessions, habits, habitLogs] = await Promise.all([
@@ -405,9 +420,7 @@ async function replaceTable<T extends { id: string }>(
   items: readonly InsertType<T, 'id'>[],
 ): Promise<void> {
   await table.clear();
-  if (items.length > 0) {
-    await table.bulkPut([...items]);
-  }
+  if (items.length > 0) await table.bulkPut([...items]);
 }
 
 async function applyMergedSnapshotOp(
@@ -415,19 +428,11 @@ async function applyMergedSnapshotOp(
   snapshot: DriveActiveSnapshot,
   options?: ApplySnapshotOptions,
 ): Promise<SyncMetaEntity> {
-  const tables = [
-    db.tasks,
-    db.lists,
-    db.folders,
-    db.tags,
-    db.settings,
-    db.pomodoroSessions,
-    db.habits,
-    db.habitLogs,
-    db.syncMeta,
-  ];
-  return db.transaction('rw', tables, async () => {
+  return db.transaction('rw', getSyncTables(db), async () => {
     const meta = await ensureSyncMeta(db);
+    if (hasConcurrentClock(meta.lastLogicalClock, options?.expectedLogicalClock)) {
+      return { ...meta, hasPendingLocalChanges: true };
+    }
     await Promise.all([
       replaceTable(db.tasks, snapshot.tasks),
       replaceTable(db.lists, snapshot.lists),
@@ -457,7 +462,8 @@ export function createRepositories(db: EnagaDatabase, nowFn: () => number = () =
     ...v2Repo,
     ensureInitialized: () => ensureInitializedOp(db, nowFn),
     getSyncMeta: () => getSyncMetaOp(db, nowFn),
-    markSynced: (patch: MarkSyncedPatch) => markSyncedOp(db, patch),
+    markSynced: (patch: MarkSyncedPatch, options?: MarkSyncedOptions) =>
+      markSyncedOp(db, patch, options),
     recordConflicts: async (records: readonly ConflictRecordEntity[]) => {
       if (records.length > 0) await db.conflictRecords.bulkPut([...records]);
     },

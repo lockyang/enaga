@@ -36,6 +36,7 @@ export interface MergeOutcome {
   conflictsAdded: ConflictRecordEntity[];
   snapshot: DriveActiveSnapshot;
   meta: SyncMetaEntity;
+  concurrentLocalChanges: boolean;
 }
 
 export function formatLocalDate(ts: number): string {
@@ -180,18 +181,22 @@ export async function pushInitialRemoteSnapshot(params: {
     tasks: activeTasks,
   };
   const createdMeta = await driveClient.createActiveSnapshot(folderId, toPush);
+  const expectedLogicalClock = meta.lastLogicalClock;
   if (!snapshotsDataEqual(toPush, localSnapshot)) {
-    await repos.applyMergedSnapshot(toPush, { markClean: true });
+    await repos.applyMergedSnapshot(toPush, { markClean: true, expectedLogicalClock });
   }
-  const nextMeta = await repos.markSynced({
-    driveFolderId: folderId,
-    activeFileId: createdMeta.id,
-    lastHeadRevisionId: createdMeta.headRevisionId,
-    lastSyncedModifiedTime: createdMeta.modifiedTime,
-    lastSyncAt: now,
-    lastLogicalClock: normalized.maxLogicalClock,
-    hasPendingLocalChanges: false,
-  });
+  const nextMeta = await repos.markSynced(
+    {
+      driveFolderId: folderId,
+      activeFileId: createdMeta.id,
+      lastHeadRevisionId: createdMeta.headRevisionId,
+      lastSyncedModifiedTime: createdMeta.modifiedTime,
+      lastSyncAt: now,
+      lastLogicalClock: normalized.maxLogicalClock,
+      hasPendingLocalChanges: false,
+    },
+    { expectedLogicalClock },
+  );
   return {
     pushed: true,
     pulled: false,
@@ -199,6 +204,7 @@ export async function pushInitialRemoteSnapshot(params: {
     conflictsAdded: [],
     snapshot: toPush,
     meta: nextMeta,
+    concurrentLocalChanges: nextMeta.hasPendingLocalChanges,
   };
 }
 
@@ -236,22 +242,26 @@ export async function pullMergePushRemoteSnapshot(params: {
     ? await driveClient.updateActiveSnapshot(activeMeta.id, finalSnapshot, pulledRevisionId)
     : remoteRead.meta;
 
+  const expectedLogicalClock = meta.lastLogicalClock;
   if (archivedCount > 0 || !snapshotsDataEqual(finalSnapshot, localSnapshot)) {
-    await repos.applyMergedSnapshot(finalSnapshot, { markClean: true });
+    await repos.applyMergedSnapshot(finalSnapshot, { markClean: true, expectedLogicalClock });
   }
   if (mergeResult.conflicts.length > 0) {
     await repos.recordConflicts(mergeResult.conflicts);
   }
 
-  const nextMeta = await repos.markSynced({
-    driveFolderId: folderId,
-    activeFileId: syncedMeta.id,
-    lastHeadRevisionId: syncedMeta.headRevisionId,
-    lastSyncedModifiedTime: syncedMeta.modifiedTime,
-    lastSyncAt: now,
-    lastLogicalClock: mergeResult.maxLogicalClock,
-    hasPendingLocalChanges: false,
-  });
+  const nextMeta = await repos.markSynced(
+    {
+      driveFolderId: folderId,
+      activeFileId: syncedMeta.id,
+      lastHeadRevisionId: syncedMeta.headRevisionId,
+      lastSyncedModifiedTime: syncedMeta.modifiedTime,
+      lastSyncAt: now,
+      lastLogicalClock: mergeResult.maxLogicalClock,
+      hasPendingLocalChanges: false,
+    },
+    { expectedLogicalClock },
+  );
   return {
     pushed: needsPush,
     pulled: true,
@@ -259,6 +269,7 @@ export async function pullMergePushRemoteSnapshot(params: {
     conflictsAdded: mergeResult.conflicts,
     snapshot: finalSnapshot,
     meta: nextMeta,
+    concurrentLocalChanges: nextMeta.hasPendingLocalChanges,
   };
 }
 

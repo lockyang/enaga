@@ -497,6 +497,49 @@ describe('SyncEngine & BackupService', () => {
     expect(postLogoutMeta.lastHeadRevisionId).toBeNull();
     expect((await dev.repos.getTask(t1.id))?.title).toBe('Before backup');
   });
+
+  it('preserves and syncs a local soft-delete (move to trash) made while another sync is in flight', async () => {
+    const nowRef = { value: 1_765_000_000_000 };
+    const store = new InMemoryDriveStore(() => nowRef.value);
+    const devA = setupDevice(store, nowRef);
+    const devB = setupDevice(store, nowRef);
+
+    // 1. Seed task on A and sync both A and B
+    const task = await devA.repos.createTask({ title: 'Trash me while syncing' });
+    await devA.engine.syncNow('manual');
+    await devB.engine.syncNow('manual');
+
+    // 2. Remote B modifies task title so A's next sync WILL need to call applyMergedSnapshot
+    nowRef.value += 1000;
+    await devB.repos.updateTask(task.id, { title: 'Updated on B' });
+    await devB.engine.syncNow('manual');
+
+    // 3. Intercept A's readActiveSnapshot to simulate user moving task to Trash mid-sync
+    let deletedMidSync = false;
+    const origRead = devA.driveClient.readActiveSnapshot.bind(devA.driveClient);
+    devA.driveClient.readActiveSnapshot = async (fileId: string) => {
+      const result = await origRead(fileId);
+      if (!deletedMidSync) {
+        deletedMidSync = true;
+        nowRef.value += 1000;
+        await devA.repos.softDeleteTask(task.id);
+      }
+      return result;
+    };
+
+    await devA.engine.syncNow('manual');
+
+    // Local A must still have deletedAt set (not overwritten by stale snapshot)
+    const afterA = await devA.repos.getTask(task.id);
+    expect(afterA?.deletedAt).not.toBeNull();
+    expect((await devA.repos.getSyncMeta()).hasPendingLocalChanges).toBe(false);
+
+    // And remote B must receive the trashed task after syncing
+    await devB.engine.syncNow('manual');
+    const afterB = await devB.repos.getTask(task.id);
+    expect(afterB?.deletedAt).not.toBeNull();
+    expect(afterB?.title).toBe('Updated on B');
+  });
 });
 
 export type { DriveActiveSnapshot };
