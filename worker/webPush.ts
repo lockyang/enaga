@@ -30,6 +30,8 @@ export interface ExternalChannelNotification {
 }
 
 const OUTBOUND_FETCH_TIMEOUT_MS = 10_000;
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+const RESERVED_BARK_ENDPOINTS = new Set(['push', 'ping', 'healthz', 'info', 'register']);
 const enc = new TextEncoder();
 const b64Json = (v: unknown) => bytesToBase64Url(enc.encode(JSON.stringify(v)));
 
@@ -41,7 +43,11 @@ async function fetchWithTimeout(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), OUTBOUND_FETCH_TIMEOUT_MS);
   try {
-    return await fetchImpl(url, { ...init, redirect: 'error', signal: controller.signal });
+    const res = await fetchImpl(url, { ...init, redirect: 'manual', signal: controller.signal });
+    if (res.type === 'opaqueredirect' || REDIRECT_STATUSES.has(res.status)) {
+      throw new Error(`Unexpected redirect HTTP ${res.status}`);
+    }
+    return res;
   } finally {
     clearTimeout(timer);
   }
@@ -238,9 +244,24 @@ export function normalizeBarkUrl(rawUrl: string): string {
   if (!parsed) {
     throw new Error('Invalid or unsafe Bark URL');
   }
-  const normalizedPath = parsed.pathname.replace(/\/+$/, '');
-  if (!normalizedPath || normalizedPath === '/') {
+  let normalizedPath = parsed.pathname.replace(/\/+$/, '');
+  const segments = normalizedPath.split('/').filter(Boolean);
+  const firstSegment = segments[0];
+  if (!firstSegment) {
     throw new Error('Bark URL must include a device key path');
+  }
+  const firstLower = firstSegment.toLowerCase();
+  const hasDeviceKeyQuery = Boolean(parsed.searchParams.get('device_key')?.trim());
+  if (segments.length === 1 && RESERVED_BARK_ENDPOINTS.has(firstLower) && !hasDeviceKeyQuery) {
+    throw new Error('Bark URL must include a device key');
+  }
+  if (parsed.hostname.toLowerCase() === 'api.day.app') {
+    if (RESERVED_BARK_ENDPOINTS.has(firstLower) && !(firstLower === 'push' && hasDeviceKeyQuery)) {
+      throw new Error('Bark URL must include a device key');
+    }
+    if (firstLower !== 'push' && segments.length > 1) {
+      normalizedPath = `/${firstSegment}`;
+    }
   }
   return `${parsed.origin}${normalizedPath}${parsed.search}`;
 }
@@ -298,9 +319,29 @@ export async function sendExternalChannel(input: {
       headers: { 'content-type': 'application/json; charset=utf-8' },
       body: JSON.stringify(payload),
     });
-    return res.ok
-      ? { ok: true, status: res.status }
-      : { ok: false, status: res.status, error: `Channel HTTP ${res.status}` };
+    if (!res.ok) {
+      return { ok: false, status: res.status, error: `Channel HTTP ${res.status}` };
+    }
+    if (input.kind === 'bark') {
+      const text = await res.text().catch(() => '');
+      try {
+        const body = JSON.parse(text) as unknown;
+        if (
+          body &&
+          typeof body === 'object' &&
+          'code' in body &&
+          typeof (body as { code?: unknown }).code === 'number'
+        ) {
+          const code = (body as { code: number }).code;
+          if (code !== 200) {
+            return { ok: false, status: code, error: `Bark error ${code}` };
+          }
+        }
+      } catch {
+        // Non-JSON 2xx responses (e.g. "ok") are accepted.
+      }
+    }
+    return { ok: true, status: res.status };
   } catch (error) {
     return {
       ok: false,

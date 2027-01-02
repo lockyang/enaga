@@ -1,4 +1,4 @@
-import { AUTH_COOKIE, isSameOriginRequest } from './authHandlers';
+import { AUTH_COOKIE, LEGACY_AUTH_COOKIE, isSameOriginRequest } from './authHandlers';
 import { decryptJson, encryptJson, parseCookies, serializeCookie } from './crypto';
 import type { AuthSessionPayload, Env } from './types';
 
@@ -160,6 +160,30 @@ export async function resolvePushOwner(
 }
 
 /**
+ * Resolves a user-scoped push owner from the authenticated OAuth cookie, if present and valid.
+ */
+export async function resolveAuthenticatedPushOwner(
+  request: Request,
+  env: Env,
+): Promise<PushOwnerTokenPayload | null> {
+  if (!env.COOKIE_ENCRYPTION_KEY) {
+    return null;
+  }
+  const cookies = parseCookies(request.headers.get('cookie'));
+  const rawAuth = cookies[AUTH_COOKIE] ?? cookies[LEGACY_AUTH_COOKIE];
+  if (!rawAuth) {
+    return null;
+  }
+  const session = await decryptJson<AuthSessionPayload>(rawAuth, env.COOKIE_ENCRYPTION_KEY);
+  const email = session?.user?.email?.trim().toLowerCase();
+  if (!session?.refreshToken || !email) {
+    return null;
+  }
+  const digest = await sha256Hex(email);
+  return { ownerKey: `user:${digest.slice(0, 32)}`, kind: 'user', iat: Date.now() };
+}
+
+/**
  * Mints a user-scoped push token from an authenticated `enaga_auth` session cookie.
  */
 export async function handleMintAuthPushToken(request: Request, env: Env): Promise<Response> {
@@ -169,19 +193,11 @@ export async function handleMintAuthPushToken(request: Request, env: Env): Promi
   if (!env.COOKIE_ENCRYPTION_KEY) {
     return pushJson({ error: 'oauth_not_configured' }, 500);
   }
-  const cookies = parseCookies(request.headers.get('cookie'));
-  const rawAuth = cookies[AUTH_COOKIE];
-  if (!rawAuth) {
+  const owner = await resolveAuthenticatedPushOwner(request, env);
+  if (!owner) {
     return pushJson({ error: 'unauthenticated' }, 401);
   }
-  const session = await decryptJson<AuthSessionPayload>(rawAuth, env.COOKIE_ENCRYPTION_KEY);
-  const email = session?.user?.email?.trim().toLowerCase();
-  if (!session?.refreshToken || !email) {
-    return pushJson({ error: 'unauthenticated' }, 401);
-  }
-  const digest = await sha256Hex(email);
-  const ownerKey = `user:${digest.slice(0, 32)}`;
-  const pushToken = await mintOwnerPushToken(ownerKey, 'user', env.COOKIE_ENCRYPTION_KEY);
+  const pushToken = await mintOwnerPushToken(owner.ownerKey, owner.kind, env.COOKIE_ENCRYPTION_KEY);
   return pushJson({ ok: true, ownerType: 'user', pushToken }, 200, [
     createPushSessionCookie(pushToken),
   ]);

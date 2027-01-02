@@ -1,5 +1,6 @@
 import { base64UrlToBytes } from './crypto';
 import { mintSnoozeToken, pushJson } from './pushAuth';
+import { DEFAULT_CONFIG, formatBody, isInQuietHours, mergeConfig } from './pushConfig';
 import type { Env, PushChannelConfig, PushReminderInput } from './types';
 import { parseSafePublicHttpsUrl } from './urlSafety';
 import { normalizeBarkUrl, sendExternalChannel, sendWebPush } from './webPush';
@@ -16,72 +17,6 @@ type ReminderRow = {
   offset_minutes: number;
   url: string;
 };
-
-const DEFAULT_CONFIG: PushChannelConfig = {
-  webPushEnabled: true,
-  barkEnabled: false,
-  barkUrl: '',
-  webhookEnabled: false,
-  webhookUrl: '',
-  quietEnabled: false,
-  quietStart: '23:00',
-  quietEnd: '08:00',
-  timeZone: 'UTC',
-};
-
-const normalizeTz = (tz?: string) => {
-  const c = tz?.trim() || 'UTC';
-  try {
-    new Intl.DateTimeFormat('en-US', { timeZone: c });
-    return c;
-  } catch {
-    return 'UTC';
-  }
-};
-
-const parseHhMm = (val?: string) => {
-  const m = val ? /^([01]\d|2[0-3]):([0-5]\d)$/.exec(val.trim()) : null;
-  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
-};
-
-function isInQuietHours(epochMs: number, cfg: PushChannelConfig): boolean {
-  if (!cfg.quietEnabled) return false;
-  const start = parseHhMm(cfg.quietStart);
-  const end = parseHhMm(cfg.quietEnd);
-  if (start === null || end === null || start === end) return false;
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: normalizeTz(cfg.timeZone),
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(new Date(epochMs));
-  const cur =
-    (Number(parts.find((p) => p.type === 'hour')?.value ?? '0') % 24) * 60 +
-    Number(parts.find((p) => p.type === 'minute')?.value ?? '0');
-  return start < end ? cur >= start && cur < end : cur >= start || cur < end;
-}
-
-function formatBody(offset: number): string {
-  if (offset <= 0) return '任务已到设定时间';
-  if (offset % 1440 === 0) return `提前 ${offset / 1440} 天提醒`;
-  if (offset % 60 === 0) return `提前 ${offset / 60} 小时提醒`;
-  return `提前 ${offset} 分钟提醒`;
-}
-
-function mergeConfig(cur: PushChannelConfig, p: Partial<PushChannelConfig>): PushChannelConfig {
-  return {
-    webPushEnabled: typeof p.webPushEnabled === 'boolean' ? p.webPushEnabled : cur.webPushEnabled,
-    barkEnabled: typeof p.barkEnabled === 'boolean' ? p.barkEnabled : cur.barkEnabled,
-    barkUrl: typeof p.barkUrl === 'string' ? p.barkUrl.trim() : cur.barkUrl,
-    webhookEnabled: typeof p.webhookEnabled === 'boolean' ? p.webhookEnabled : cur.webhookEnabled,
-    webhookUrl: typeof p.webhookUrl === 'string' ? p.webhookUrl.trim() : cur.webhookUrl,
-    quietEnabled: typeof p.quietEnabled === 'boolean' ? p.quietEnabled : cur.quietEnabled,
-    quietStart:
-      parseHhMm(p.quietStart) !== null && p.quietStart ? p.quietStart.trim() : cur.quietStart,
-    quietEnd: parseHhMm(p.quietEnd) !== null && p.quietEnd ? p.quietEnd.trim() : cur.quietEnd,
-    timeZone: typeof p.timeZone === 'string' ? normalizeTz(p.timeZone) : cur.timeZone,
-  };
-}
 
 /**
  * Per-owner Durable Object storing push subscriptions, channel config, and alarm-backed reminders.
@@ -355,12 +290,14 @@ export class UserPushScheduler implements DurableObject {
     body: string,
     origin: string,
     ownerKey: string,
-  ): Promise<{ sent: number; pruned: number }> {
-    if (!this.env.VAPID_PUBLIC_KEY || !this.env.VAPID_PRIVATE_KEY) return { sent: 0, pruned: 0 };
+  ): Promise<{ sent: number; pruned: number; failed: number; error?: string }> {
+    if (!this.env.VAPID_PUBLIC_KEY || !this.env.VAPID_PRIVATE_KEY) {
+      return { sent: 0, pruned: 0, failed: 0 };
+    }
     const subs = this.sql
       .exec<SqlRow>('SELECT endpoint, p256dh, auth FROM subscriptions')
       .toArray();
-    if (subs.length === 0) return { sent: 0, pruned: 0 };
+    if (subs.length === 0) return { sent: 0, pruned: 0, failed: 0 };
     const snoozeToken =
       this.env.COOKIE_ENCRYPTION_KEY && ownerKey
         ? await mintSnoozeToken(
@@ -389,6 +326,8 @@ export class UserPushScheduler implements DurableObject {
     };
     let sent = 0;
     let pruned = 0;
+    let failed = 0;
+    let lastError: string | undefined;
     for (const s of subs) {
       const endpoint = String(s.endpoint);
       const res = await sendWebPush({
@@ -401,9 +340,20 @@ export class UserPushScheduler implements DurableObject {
       else if (res.gone) {
         this.sql.exec('DELETE FROM subscriptions WHERE endpoint = ?', endpoint);
         pruned += 1;
+      } else {
+        failed += 1;
+        lastError ??= res.error;
+        console.error(
+          JSON.stringify({
+            event: 'push_dispatch_failed',
+            channel: 'web_push',
+            status: res.status,
+            error: res.error,
+          }),
+        );
       }
     }
-    return { sent, pruned };
+    return { sent, pruned, failed, ...(lastError ? { error: lastError } : {}) };
   }
 
   private async dispatchReminder(row: ReminderRow) {
@@ -417,7 +367,7 @@ export class UserPushScheduler implements DurableObject {
       : `${origin}${row.url.startsWith('/') ? row.url : `/${row.url}`}`;
     const wp = cfg.webPushEnabled
       ? await this.dispatchWebPush(row, body, origin, String(meta?.owner_key ?? ''))
-      : { sent: 0, pruned: 0 };
+      : { sent: 0, pruned: 0, failed: 0 };
     const notification = {
       title: row.title,
       subtitle: isTest ? '推送测试' : 'Enaga · 待办提醒',
@@ -426,15 +376,34 @@ export class UserPushScheduler implements DurableObject {
       taskId: row.task_id,
       offsetMinutes: row.offset_minutes,
     };
-    const sendExt = async (kind: 'bark' | 'webhook', enabled: boolean, url: string) =>
-      enabled && url
-        ? (await sendExternalChannel({ kind, url, notification, fetchImpl: this.fetchImpl })).ok
-        : null;
+    const sendExt = async (kind: 'bark' | 'webhook', enabled: boolean, url: string) => {
+      if (!enabled || !url) return null;
+      const res = await sendExternalChannel({ kind, url, notification, fetchImpl: this.fetchImpl });
+      if (!res.ok) {
+        console.error(
+          JSON.stringify({
+            event: 'push_dispatch_failed',
+            channel: kind,
+            status: res.status,
+            error: res.error,
+          }),
+        );
+      }
+      return res;
+    };
+    const barkRes = await sendExt('bark', cfg.barkEnabled, cfg.barkUrl);
+    const webhookRes = await sendExt('webhook', cfg.webhookEnabled, cfg.webhookUrl);
     return {
       webPushSent: wp.sent,
       webPushPruned: wp.pruned,
-      barkOk: await sendExt('bark', cfg.barkEnabled, cfg.barkUrl),
-      webhookOk: await sendExt('webhook', cfg.webhookEnabled, cfg.webhookUrl),
+      webPushFailed: wp.failed,
+      ...(wp.error ? { webPushError: wp.error } : {}),
+      barkOk: barkRes ? barkRes.ok : null,
+      ...(barkRes && !barkRes.ok && barkRes.error ? { barkError: barkRes.error } : {}),
+      webhookOk: webhookRes ? webhookRes.ok : null,
+      ...(webhookRes && !webhookRes.ok && webhookRes.error
+        ? { webhookError: webhookRes.error }
+        : {}),
     };
   }
 

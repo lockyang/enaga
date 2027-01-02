@@ -2,6 +2,12 @@
   "name": "enaga",
   "main": "worker/index.ts",
   "compatibility_date": "2026-01-01",
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
   // Optional: uncomment and replace with your own custom domain
   // "routes": [
   //   {
