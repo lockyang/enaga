@@ -1,6 +1,6 @@
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { describe, expect, it, vi } from 'vitest';
-import { AUTH_COOKIE } from '../../worker/authHandlers';
+import { AUTH_COOKIE, LEGACY_AUTH_COOKIE } from '../../worker/authHandlers';
 import { base64UrlToBytes, bytesToBase64Url, encryptJson } from '../../worker/crypto';
 import worker, { UserPushScheduler } from '../../worker/index';
 import { PUSH_TOKEN_COOKIE, PUSH_TOKEN_HEADER, verifySnoozeToken } from '../../worker/pushAuth';
@@ -10,6 +10,7 @@ import {
   encryptWebPushPayload,
   normalizeBarkUrl,
   sendExternalChannel,
+  sendWebPush,
 } from '../../worker/webPush';
 
 const TEST_SECRET = btoa(
@@ -407,8 +408,106 @@ describe('worker web push cryptography', () => {
       fetchImpl: fetchMock as unknown as typeof fetch,
     });
     expect(okRes).toEqual({ ok: true, status: 200 });
-    expect(capturedInit?.redirect).toBe('error');
+    expect(capturedInit?.redirect).toBe('manual');
     expect(capturedInit?.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it('works when fetch rejects redirect:"error", rejects redirects, normalizes Bark URLs, and checks Bark JSON code', async () => {
+    const vapid = await generateVapidKeys();
+    const ua = await generateUaSubscriptionKeys();
+    const workerdFetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.redirect === 'error') {
+        throw new TypeError('Invalid redirect value: error');
+      }
+      const url = String(_input);
+      if (url.includes('/sub-ok')) return new Response('', { status: 201 });
+      if (url.includes('/bark-json-err')) {
+        return new Response(JSON.stringify({ code: 400, message: 'bad device key' }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      return new Response('ok', { status: 200 });
+    });
+
+    const wpOk = await sendWebPush({
+      subscription: {
+        endpoint: 'https://push.example.com/sub-ok',
+        p256dh: ua.p256dhB64Url,
+        auth: ua.authB64Url,
+      },
+      payloadJson: '{"title":"hi"}',
+      vapid: {
+        publicKeyB64Url: vapid.publicKeyB64Url,
+        privateKeyB64Url: vapid.privateKeyB64Url,
+        subject: 'mailto:push@enaga.example',
+      },
+      fetchImpl: workerdFetch as unknown as typeof fetch,
+    });
+    expect(wpOk).toEqual({ ok: true, status: 201, gone: false });
+
+    const barkOk = await sendExternalChannel({
+      kind: 'bark',
+      url: 'https://api.day.app/my-key-123/示例标题/示例内容',
+      notification: {
+        title: '标题',
+        body: '内容',
+        fullUrl: 'https://enaga.example.com/tasks/today',
+      },
+      fetchImpl: workerdFetch as unknown as typeof fetch,
+    });
+    expect(barkOk).toEqual({ ok: true, status: 200 });
+
+    const webhookOk = await sendExternalChannel({
+      kind: 'webhook',
+      url: 'https://hooks.example.com/hook',
+      notification: {
+        title: '标题',
+        body: '内容',
+        fullUrl: 'https://enaga.example.com/tasks/today',
+      },
+      fetchImpl: workerdFetch as unknown as typeof fetch,
+    });
+    expect(webhookOk).toEqual({ ok: true, status: 200 });
+
+    for (const status of [301, 302, 307, 308]) {
+      const redirectFetch = vi.fn(
+        async () =>
+          new Response(null, { status, headers: { location: 'https://169.254.169.254/meta' } }),
+      );
+      const res = await sendExternalChannel({
+        kind: 'webhook',
+        url: 'https://hooks.example.com/redir',
+        notification: { title: 't', body: 'b', fullUrl: 'https://enaga.example.com' },
+        fetchImpl: redirectFetch as unknown as typeof fetch,
+      });
+      expect(res.ok).toBe(false);
+      expect(res.error).toContain(`Unexpected redirect HTTP ${status}`);
+      expect(redirectFetch).toHaveBeenCalledTimes(1);
+    }
+
+    expect(normalizeBarkUrl('https://api.day.app/my-key/示例标题/示例内容')).toBe(
+      'https://api.day.app/my-key',
+    );
+    expect(normalizeBarkUrl('https://api.day.app/my-key/这里改成你自己的推送内容?sound=bell')).toBe(
+      'https://api.day.app/my-key?sound=bell',
+    );
+    expect(() => normalizeBarkUrl('https://api.day.app/push')).toThrow();
+    expect(() => normalizeBarkUrl('https://api.day.app/ping')).toThrow();
+    expect(normalizeBarkUrl('https://api.day.app/push?device_key=abc123')).toBe(
+      'https://api.day.app/push?device_key=abc123',
+    );
+    expect(normalizeBarkUrl('https://bark.example.com/custom/key/')).toBe(
+      'https://bark.example.com/custom/key',
+    );
+
+    const barkJsonErr = await sendExternalChannel({
+      kind: 'bark',
+      url: 'https://api.day.app/bark-json-err',
+      notification: { title: 't', body: 'b', fullUrl: 'https://enaga.example.com' },
+      fetchImpl: workerdFetch as unknown as typeof fetch,
+    });
+    expect(barkJsonErr).toEqual({ ok: false, status: 400, error: 'Bark error 400' });
   });
 });
 
@@ -843,5 +942,123 @@ describe('worker push routes & UserPushScheduler', () => {
     const test2 = await callApi('/api/push/test', { method: 'POST', headers: authHeaders });
     expect(test2.status).toBe(429);
     expect(await test2.json()).toEqual({ error: 'rate_limited' });
+  });
+
+  it('surfaces failure diagnostics on /api/push/test and upgrades /api/push/session with auth cookies', async () => {
+    const vapid = await generateVapidKeys();
+    const ua = await generateUaSubscriptionKeys();
+    const harnesses = new Map<string, MockSchedulerHarness>();
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/sub-fail')) return new Response('Bad Gateway', { status: 502 });
+      if (url.includes('/bark-secret-key')) {
+        return new Response(JSON.stringify({ code: 400, message: 'bad key' }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      return new Response('ok', { status: 200 });
+    });
+
+    let envRef!: Env;
+    const namespace = createPushNamespace(
+      harnesses,
+      () => envRef,
+      fetchMock as unknown as typeof fetch,
+    );
+    envRef = {
+      ASSETS: {
+        fetch: vi.fn(async () => new Response('ok')),
+        connect: vi.fn() as unknown as Fetcher['connect'],
+      },
+      COOKIE_ENCRYPTION_KEY: TEST_SECRET,
+      VAPID_PUBLIC_KEY: vapid.publicKeyB64Url,
+      VAPID_PRIVATE_KEY: vapid.privateKeyB64Url,
+      VAPID_SUBJECT: 'mailto:push@enaga.example',
+      PUSH_SCHEDULER: namespace,
+    };
+
+    const callApi = (path: string, init: RequestInit = {}) =>
+      worker.fetch(
+        new Request(`https://app.enaga.test${path}`, init) as unknown as Parameters<
+          typeof worker.fetch
+        >[0],
+        envRef,
+      ) as unknown as Promise<Response>;
+
+    const authCookie = await encryptJson(
+      { refreshToken: '1//rt', user: { email: 'owner@example.com' } },
+      TEST_SECRET,
+    );
+    const secureSession = await callApi('/api/push/session', {
+      method: 'POST',
+      headers: {
+        origin: 'https://app.enaga.test',
+        cookie: `${AUTH_COOKIE}=${authCookie}`,
+      },
+    });
+    expect(secureSession.status).toBe(200);
+    const secureJson = (await secureSession.json()) as { ownerType: string; pushToken: string };
+    expect(secureJson.ownerType).toBe('user');
+
+    const legacySession = await callApi('/api/push/session', {
+      method: 'POST',
+      headers: {
+        origin: 'https://app.enaga.test',
+        cookie: `${LEGACY_AUTH_COOKIE}=${authCookie}`,
+      },
+    });
+    expect(legacySession.status).toBe(200);
+    const legacyJson = (await legacySession.json()) as { ownerType: string; pushToken: string };
+    expect(legacyJson.ownerType).toBe('user');
+
+    const authHeaders = {
+      origin: 'https://app.enaga.test',
+      'content-type': 'application/json',
+      [PUSH_TOKEN_HEADER]: secureJson.pushToken,
+    };
+    await callApi('/api/push/subscribe', {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({
+        subscription: {
+          endpoint: 'https://push.example.com/sub-fail',
+          keys: { p256dh: ua.p256dhB64Url, auth: ua.authB64Url },
+        },
+      }),
+    });
+    await callApi('/api/push/config', {
+      method: 'PUT',
+      headers: authHeaders,
+      body: JSON.stringify({
+        webPushEnabled: true,
+        barkEnabled: true,
+        barkUrl: 'https://api.day.app/bark-secret-key',
+      }),
+    });
+
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const testRes = await callApi('/api/push/test', { method: 'POST', headers: authHeaders });
+      expect(testRes.status).toBe(200);
+      expect(await testRes.json()).toEqual({
+        ok: true,
+        results: {
+          webPushSent: 0,
+          webPushPruned: 0,
+          webPushFailed: 1,
+          webPushError: 'Push service HTTP 502',
+          barkOk: false,
+          barkError: 'Bark error 400',
+          webhookOk: null,
+        },
+      });
+      const logged = errSpy.mock.calls.map((args) => String(args[0])).join('\n');
+      expect(logged).toContain('push_dispatch_failed');
+      expect(logged).not.toContain('bark-secret-key');
+      expect(logged).not.toContain('sub-fail');
+    } finally {
+      errSpy.mockRestore();
+    }
   });
 });

@@ -112,11 +112,13 @@ export const settingsZh: Record<keyof typeof settingsEn, string> = {
   'push.channels.saveError': '保存推送设置失败',
   'push.test.error': '发送测试推送失败',
   'push.test.webSent': 'Web Push {count} 台成功',
+  'push.test.webFailed': 'Web Push {count} 台失败',
   'push.test.webNone': 'Web Push 未发送',
   'push.test.webPruned': '（清理 {count} 个失效订阅）',
   'push.test.disabled': '未启用',
   'push.test.ok': '成功',
   'push.test.failed': '失败',
+  'push.test.failedDetail': '失败（{detail}）',
   'push.test.summary': '{web}{pruned} · Bark {bark} · Webhook {webhook}',
 
   'push.client.saveConfigFailed': '保存推送配置失败',
@@ -127,6 +129,8 @@ export const settingsZh: Record<keyof typeof settingsEn, string> = {
   'push.client.unsubscribeFailed': '取消推送订阅失败',
   'push.client.testFailed': '发送测试推送失败',
   'push.client.syncFailed': '同步提醒计划失败',
+  'push.client.rateLimited': '测试过于频繁，请 10 秒后再试',
+  'push.client.invalidChannelUrl': 'Bark 或 Webhook 地址无效（需为含有效 Key/路径的 HTTPS 地址）',
 
   'sync.notConnected': '尚未连接 Google Drive',
   'sync.storageNotePrefix': '数据仅保存在您个人 Google Drive 专属文件夹 ',

@@ -3,6 +3,7 @@ import {
   createPushSessionCookie,
   mintOwnerPushToken,
   pushJson,
+  resolveAuthenticatedPushOwner,
   resolvePushOwner,
   verifySnoozeToken,
 } from './pushAuth';
@@ -58,7 +59,8 @@ async function handlePushSession(request: Request, env: Env): Promise<Response> 
   if (!env.COOKIE_ENCRYPTION_KEY) {
     return pushJson({ error: 'push_not_configured' }, 500);
   }
-  const existing = await resolvePushOwner(request, env);
+  const existing =
+    (await resolveAuthenticatedPushOwner(request, env)) ?? (await resolvePushOwner(request, env));
   const ownerKey = existing ? existing.ownerKey : `device:${crypto.randomUUID()}`;
   const kind = existing ? existing.kind : 'device';
   const pushToken = await mintOwnerPushToken(ownerKey, kind, env.COOKIE_ENCRYPTION_KEY);

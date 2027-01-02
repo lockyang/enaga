@@ -25,8 +25,12 @@ export interface PushConfigResponse {
 export interface PushTestResult {
   webPushSent: number;
   webPushPruned: number;
+  webPushFailed?: number;
+  webPushError?: string;
   barkOk: boolean | null;
+  barkError?: string;
   webhookOk: boolean | null;
+  webhookError?: string;
 }
 
 export interface PushSupportInfo {
@@ -117,6 +121,19 @@ async function pushFetch(path: string, init: RequestInit, auth: boolean): Promis
   return fetch(path, { ...init, headers, credentials: 'same-origin' });
 }
 
+function mapPushErrorMessage(code: string): string {
+  switch (code) {
+    case 'rate_limited':
+      return t('push.client.rateLimited');
+    case 'invalid_bark_url':
+    case 'invalid_webhook_url':
+    case 'invalid_channel_url':
+      return t('push.client.invalidChannelUrl');
+    default:
+      return code;
+  }
+}
+
 async function pushJson<T>(
   path: string,
   method: string,
@@ -136,7 +153,7 @@ async function pushJson<T>(
     typeof errBody?.message === 'string' && errBody.message
       ? errBody.message
       : typeof errBody?.error === 'string' && errBody.error
-        ? errBody.error
+        ? mapPushErrorMessage(errBody.error)
         : errMsg;
   throw new Error(msg);
 }
@@ -253,8 +270,12 @@ export async function sendTestPush(authenticated: boolean): Promise<PushTestResu
   return {
     webPushSent: data.webPushSent ?? 0,
     webPushPruned: data.webPushPruned ?? 0,
+    ...(data.webPushFailed !== undefined ? { webPushFailed: data.webPushFailed } : {}),
+    ...(data.webPushError !== undefined ? { webPushError: data.webPushError } : {}),
     barkOk: data.barkOk ?? null,
+    ...(data.barkError !== undefined ? { barkError: data.barkError } : {}),
     webhookOk: data.webhookOk ?? null,
+    ...(data.webhookError !== undefined ? { webhookError: data.webhookError } : {}),
   };
 }
 

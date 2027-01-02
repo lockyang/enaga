@@ -12,11 +12,10 @@ import {
   normalizeReminders,
 } from '../../core/reminders';
 import { repos } from '../../db/singleton';
-import { t, useI18n, type TranslationKey } from '../../i18n';
+import { t, useI18n } from '../../i18n';
 import {
   type PushChannelConfig,
   type PushSupportInfo,
-  type PushTestResult,
   detectPushSupport,
   fetchPushConfig,
   getCurrentDevicePushEndpoint,
@@ -28,64 +27,17 @@ import {
 import { triggerPushReminderSync } from '../../pwa/pushSyncBridge';
 import { useAppStore } from '../../state/appStore';
 import { syncController } from '../../sync/syncRuntime';
-
-const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
-const getTz = () => {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-  } catch {
-    return 'UTC';
-  }
-};
-
-type Feedback = { kind: 'test' | 'ok' | 'err'; text: string };
-type ChannelDraft = Pick<
-  PushChannelConfig,
-  'barkEnabled' | 'barkUrl' | 'webhookEnabled' | 'webhookUrl'
->;
-const PRESET_KEYS = new Map<number, TranslationKey>([
-  [0, 'push.preset.0'],
-  [5, 'push.preset.5'],
-  [15, 'push.preset.15'],
-  [30, 'push.preset.30'],
-  [60, 'push.preset.60'],
-  [1440, 'push.preset.1440'],
-]);
-const FB_STYLES: Record<Feedback['kind'], { id: string; cls: string }> = {
-  test: {
-    id: 'push-test-result',
-    cls: 'rounded-[var(--radius-sm)] bg-[var(--accent-subtle)] px-3 py-2 text-[12px] text-[var(--accent-cobalt)]',
-  },
-  err: {
-    id: 'push-error-message',
-    cls: 'rounded-[var(--radius-sm)] bg-[var(--priority-high-bg)] px-3 py-2 text-[12px] text-[var(--status-danger)]',
-  },
-  ok: { id: 'push-status-message', cls: 'text-[12px] text-[var(--status-success)]' },
-};
-
-function formatTestResult(res: PushTestResult): string {
-  const web =
-    res.webPushSent > 0
-      ? t('push.test.webSent', { count: res.webPushSent })
-      : t('push.test.webNone');
-  const pruned =
-    res.webPushPruned > 0 ? t('push.test.webPruned', { count: res.webPushPruned }) : '';
-  const fmt = (ok: boolean | null) =>
-    t(ok === null ? 'push.test.disabled' : ok ? 'push.test.ok' : 'push.test.failed');
-  return t('push.test.summary', {
-    web,
-    pruned,
-    bark: fmt(res.barkOk),
-    webhook: fmt(res.webhookOk),
-  });
-}
-
-const toDraft = (cfg: PushChannelConfig): ChannelDraft => ({
-  barkEnabled: cfg.barkEnabled,
-  barkUrl: cfg.barkUrl,
-  webhookEnabled: cfg.webhookEnabled,
-  webhookUrl: cfg.webhookUrl,
-});
+import {
+  FB_STYLES,
+  PRESET_KEYS,
+  TIME_RE,
+  formatTestResult,
+  getTz,
+  isChannelDraftDirty,
+  toDraft,
+  type ChannelDraft,
+  type Feedback,
+} from './pushSettingsHelpers';
 
 function usePushRemote(auth: boolean) {
   const [cfg, setCfg] = useState<PushChannelConfig | null>(null);
@@ -198,7 +150,23 @@ function usePushActions(
   const sendTest = () =>
     void run(
       'test',
-      async () => setFeedback({ kind: 'test', text: formatTestResult(await sendTestPush(auth)) }),
+      async () => {
+        if (isChannelDraftDirty(remote.draft, remote.cfg)) {
+          const saved = await savePushConfig(
+            {
+              ...remote.draft,
+              barkUrl: remote.draft.barkUrl.trim(),
+              webhookUrl: remote.draft.webhookUrl.trim(),
+              ...quiet,
+              timeZone: getTz(),
+            },
+            auth,
+          );
+          remote.setCfg(saved);
+          remote.setDraft(toDraft(saved));
+        }
+        setFeedback({ kind: 'test', text: formatTestResult(await sendTestPush(auth)) });
+      },
       t('push.test.error'),
     );
 
@@ -220,7 +188,8 @@ function usePushController(auth: boolean) {
   const actions = usePushActions(auth, remote, { quietEnabled, quietStart, quietEnd });
 
   return {
-    subscribed: Boolean(remote.endpoint) && (remote.cfg?.webPushEnabled ?? true),
+    subscribed:
+      Boolean(remote.endpoint) && remote.subCount > 0 && (remote.cfg?.webPushEnabled ?? true),
     subCount: remote.subCount,
     pendingCount: remote.pendingCount,
     offsets,

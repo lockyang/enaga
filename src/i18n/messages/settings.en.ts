@@ -118,11 +118,13 @@ export const settingsEn = {
   'push.channels.saveError': 'Failed to save push settings',
   'push.test.error': 'Failed to send test push',
   'push.test.webSent': 'Web Push: {count} sent',
+  'push.test.webFailed': 'Web Push: {count} failed',
   'push.test.webNone': 'Web Push: not sent',
   'push.test.webPruned': ' ({count} stale removed)',
   'push.test.disabled': 'Off',
   'push.test.ok': 'OK',
   'push.test.failed': 'Failed',
+  'push.test.failedDetail': 'Failed ({detail})',
   'push.test.summary': '{web}{pruned} · Bark {bark} · Webhook {webhook}',
 
   'push.client.saveConfigFailed': 'Failed to save push configuration',
@@ -133,6 +135,9 @@ export const settingsEn = {
   'push.client.unsubscribeFailed': 'Failed to unsubscribe push',
   'push.client.testFailed': 'Failed to send test push',
   'push.client.syncFailed': 'Failed to sync reminder schedule',
+  'push.client.rateLimited': 'Please wait 10 seconds before sending another test push',
+  'push.client.invalidChannelUrl':
+    'Invalid Bark or Webhook URL (HTTPS with a valid key/path required)',
 
   'sync.notConnected': 'Google Drive not connected',
   'sync.storageNotePrefix': 'Data is stored only in your Google Drive folder ',
